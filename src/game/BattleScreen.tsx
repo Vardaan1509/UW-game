@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { MAX_LEVEL, resolveBattle, rollLevelUps } from "./codemon";
 import type { Codemon } from "./codemon";
 import { useTimers } from "./hooks";
@@ -73,16 +73,18 @@ const BattleScreen = ({ team, opponents, trainerName, onEnd }: BattleScreenProps
     });
   };
 
-  // One of the trainer's Codemon is down, but they have more.
+  // One of the trainer's Codemons is down, but they have more. Only trainers
+  // have more than one, so the fallback name never shows.
   const defeatOpponent = (party: Codemon[], idx: number, oppIdx: number) => {
+    const owner = trainerName ?? "The trainer";
     setOpponentFainted(true);
-    setMessage(`${trainerName}'s ${opponents[oppIdx].species.name} fainted!`);
+    setMessage(`${owner}'s ${opponents[oppIdx].species.name} fainted!`);
     sounds.faint();
     after(FAINT_MS, () => {
       const next = oppIdx + 1;
       setOpponentIdx(next);
       setOpponentFainted(false);
-      setMessage(`${trainerName} sent out ${opponents[next].species.name} (Lv ${opponents[next].level})!`);
+      setMessage(`${owner} sent out ${opponents[next].species.name} (Lv ${opponents[next].level})!`);
       after(SEND_OUT_MS, () => runAttack(party, idx, next));
     });
   };
@@ -134,9 +136,11 @@ const BattleScreen = ({ team, opponents, trainerName, onEnd }: BattleScreenProps
     after(SEND_OUT_MS, () => runAttack(party, 0, 0));
   };
 
-  // With a single Codemon there's nothing to choose, so the fight starts itself.
+  // With a single Codemon there's nothing to choose, so the fight starts
+  // itself. This must only happen once, when the battle opens.
   useEffect(() => {
     if (team.length === 1) after(800, () => startFight([team[0]]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleSelect = (p: Codemon) => {
@@ -273,7 +277,7 @@ const PartySelect = ({ team, selected, opponents, trainerName, onToggle, onStart
           ))}
         </div>
         <div className={styles.partyHint}>
-          Choose up to {MAX_PARTY} Codemons for your battle team. They'll fight in the order picked.
+          Choose up to {MAX_PARTY} Codemons for your battle team. They&apos;ll fight in the order picked.
         </div>
       </div>
 

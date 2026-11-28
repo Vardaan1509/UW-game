@@ -1,3 +1,4 @@
+import React from "react";
 import { ChevronIcon } from "./icons";
 import type { ChevronDirection } from "./icons";
 import styles from "./game.module.css";

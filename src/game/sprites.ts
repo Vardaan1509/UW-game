@@ -1,4 +1,4 @@
-// All game art, drawn in code in a bright Game Boy Advance overworld style.
+// All game art, drawn in code as bright retro pixel art.
 
 import { TILE_SIZE } from "./world";
 import type { Building, Direction, TileType } from "./world";

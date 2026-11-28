@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import styles from "./game.module.css";
 
 const MAX_NAME_LENGTH = 16;

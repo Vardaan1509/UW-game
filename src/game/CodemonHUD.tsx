@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronIcon, CloseIcon, ShieldIcon } from "./icons";
 import type { Codemon } from "./codemon";
 import CodemonSprite from "./CodemonSprite";
@@ -36,7 +36,7 @@ const CodemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: Codem
       {repelActive && (
         <div className={styles.repelBadge}>
           <ShieldIcon className={styles.repelIcon} />
-          <span className={styles.repelTime}>Repel: {Math.ceil((repelUntil! - now) / 1000)}s</span>
+          <span className={styles.repelTime}>Repel: {Math.ceil((repelUntil - now) / 1000)}s</span>
         </div>
       )}
 
@@ -119,7 +119,7 @@ export const TradeModal = ({ team, onCancel, onConfirm }: TradeModalProps) => (
       </div>
       <div className={styles.tradeText}>
         Trade one Codemon for a Repel Spray, used straight away. Wild Codemons stay away for 30
-        seconds. You can't trade a legendary.
+        seconds. You can&apos;t trade a legendary.
       </div>
       <div className={styles.tradeGrid}>
         {team.map((p) => {

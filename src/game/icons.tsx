@@ -1,5 +1,6 @@
 // Small line icons drawn on a 24 by 24 grid. They take the text colour.
 
+import React from "react";
 import type { ReactNode } from "react";
 
 interface IconProps {

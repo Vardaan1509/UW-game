@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   TILE_SIZE,
   MAPS,
@@ -329,7 +329,7 @@ const CodemonGame = () => {
   const toggleExpanded = useCallback(() => {
     sounds.select();
     if (expanded) {
-      if (document.fullscreenElement) void document.exitFullscreen();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
       setExpanded(false);
       return;
     }
@@ -439,10 +439,10 @@ const CodemonGame = () => {
 
   const giveCodemon = useCallback(
     (speciesId: string) => {
-      const pk = makeCodemon(speciesId);
-      setTeam((prev) => addToTeam(prev, pk));
+      const gift = makeCodemon(speciesId);
+      setTeam((prev) => addToTeam(prev, gift));
       sounds.give();
-      showToast(`Got ${pk.species.name} (Lv ${pk.level})!`);
+      showToast(`Got ${gift.species.name} (Lv ${gift.level})!`);
     },
     [showToast]
   );
@@ -641,6 +641,8 @@ const CodemonGame = () => {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (!keysEnabledRef.current) return;
+      // Leave browser shortcuts like Ctrl+S and Ctrl+D alone.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Let the name box receive keys normally.
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
@@ -749,7 +751,19 @@ const CodemonGame = () => {
     let lastAnimTick = 0;
     let lastFrame = performance.now();
 
+    // Nothing is drawn or updated while the game is scrolled out of view.
+    let onScreen = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+    });
+    if (rootRef.current) observer.observe(rootRef.current);
+
     const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (!onScreen) {
+        lastFrame = now;
+        return;
+      }
       const dt = Math.min(now - lastFrame, MAX_FRAME_MS);
       lastFrame = now;
       const p = player.current;
@@ -870,12 +884,13 @@ const CodemonGame = () => {
 
       sprites.sort((a, b) => a.y - b.y);
       for (const s of sprites) s.draw();
-
-      raf = requestAnimationFrame(loop);
     };
 
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
   }, [goldenRef, isChampionRef, overlayOpenRef, playerNameRef, startEncounter, tryMove, updateNPCs, updateTrains]);
 
   // ============ BATTLE RESULTS ============
@@ -883,11 +898,14 @@ const CodemonGame = () => {
   const handleBattleEnd = useCallback(
     (result: "win" | "lose", leveledUpUids: string[]) => {
       if (!battle) return;
+      // Read the team before any state changes. This runs from a timer, where
+      // React 17 re-renders after every setState, so the ref would otherwise
+      // already include the level-ups below.
+      const teamBefore = teamRef.current;
       const leveled = new Set(leveledUpUids);
       const levelAfter = (p: Codemon) => (leveled.has(p.uid) ? Math.min(MAX_LEVEL, p.level + 1) : p.level);
-      if (leveled.size > 0) {
-        setTeam((prev) => prev.map((p) => (leveled.has(p.uid) ? { ...p, level: levelAfter(p) } : p)));
-      }
+      const levelUp = (prev: Codemon[]) =>
+        prev.map((p) => (leveled.has(p.uid) ? { ...p, level: levelAfter(p) } : p));
       setBattle(null);
 
       // Trainers give a Repel Spray when beaten, and the Champion gives the
@@ -895,6 +913,7 @@ const CodemonGame = () => {
       // where they are.
       const { trainer } = battle;
       if (trainer?.trainer) {
+        if (leveled.size > 0) setTeam(levelUp);
         if (result === "win") {
           defeatedTrainers.current.add(trainer.id);
           if (trainer.trainer.isChampion) {
@@ -919,8 +938,8 @@ const CodemonGame = () => {
       }
       const opponent = battle.opponents[0];
       const name = opponent.species.name;
-      const existing = teamRef.current.find((p) => p.species.id === opponent.species.id);
-      setTeam((prev) => addToTeam(prev, opponent));
+      const existing = teamBefore.find((p) => p.species.id === opponent.species.id);
+      setTeam((prev) => addToTeam(levelUp(prev), opponent));
       const legendaryNote = !opponent.species.isLegendary
         ? ""
         : goldenRef.current
@@ -1025,10 +1044,12 @@ const CodemonGame = () => {
 
 // ============ OVERLAY DRAWING ============
 
+const GOLD = "#facc15";
+
 // Bobbing "!" over whoever the player is facing.
 const drawHint = (ctx: CanvasRenderingContext2D, cx: number, cy: number, now: number) => {
   const y = cy + Math.sin(now / 200) * 2;
-  ctx.fillStyle = "#facc15";
+  ctx.fillStyle = GOLD;
   ctx.beginPath();
   ctx.arc(cx, y, 7, 0, Math.PI * 2);
   ctx.fill();
@@ -1073,8 +1094,6 @@ const drawTrainerBadge = (ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.stroke();
   ctx.restore();
 };
-
-const GOLD = "#facc15";
 
 // Dark pill with a name in it, centred on cx with its bottom at baseY.
 // A golden name gets gold text and a gold border.

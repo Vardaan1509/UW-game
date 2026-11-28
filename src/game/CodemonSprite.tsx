@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import type { CodemonSpecies } from "./codemon";
 import { drawCodemon } from "./sprites";
 

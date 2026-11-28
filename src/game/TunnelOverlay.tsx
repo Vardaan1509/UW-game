@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { fitCanvas } from "./sprites";
 import styles from "./game.module.css";
 
