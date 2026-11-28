@@ -1,6 +1,6 @@
 // Species, wild encounters, battle rules, levelling and team management.
 
-export type PokemonType =
+export type CodemonType =
   | "electric"
   | "fire"
   | "water"
@@ -10,10 +10,10 @@ export type PokemonType =
   | "tech"
   | "legendary";
 
-export interface PokemonSpecies {
+export interface CodemonSpecies {
   id: string;
   name: string;
-  type: PokemonType;
+  type: CodemonType;
   primary: string;
   secondary: string;
   shape: "blob" | "bug" | "sparky" | "aqua" | "brick" | "leaf" | "goose" | "codey";
@@ -23,13 +23,13 @@ export interface PokemonSpecies {
   giftOnly?: boolean;
 }
 
-export interface Pokemon {
-  species: PokemonSpecies;
+export interface Codemon {
+  species: CodemonSpecies;
   level: number;
   uid: string;
 }
 
-export const SPECIES: Record<string, PokemonSpecies> = {
+export const SPECIES: Record<string, CodemonSpecies> = {
   // Gifts
   honkling: {
     id: "honkling",
@@ -81,23 +81,23 @@ const LEGENDARY_MAX_LEVEL = 34;
 const randomInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
 
 let uidCounter = 1;
-export const makePokemon = (speciesId: string, level = randomInt(1, 10)): Pokemon => {
+export const makeCodemon = (speciesId: string, level = randomInt(1, 10)): Codemon => {
   const species = SPECIES[speciesId];
   return { species, level, uid: `${species.id}-${uidCounter++}` };
 };
 
-export const rollWildEncounter = (): Pokemon => {
+export const rollWildEncounter = (): Codemon => {
   if (Math.random() < LEGENDARY_CHANCE) {
-    return makePokemon(LEGENDARY_ID, randomInt(LEGENDARY_MIN_LEVEL, LEGENDARY_MAX_LEVEL));
+    return makeCodemon(LEGENDARY_ID, randomInt(LEGENDARY_MIN_LEVEL, LEGENDARY_MAX_LEVEL));
   }
-  return makePokemon(WILD_POOL[Math.floor(Math.random() * WILD_POOL.length)]);
+  return makeCodemon(WILD_POOL[Math.floor(Math.random() * WILD_POOL.length)]);
 };
 
 // ============ BATTLES ============
 // Each matchup compares effective level: level plus a bonus if your type beats
 // theirs. Higher effective level wins, and ties go to the player.
 
-const STRONG_AGAINST: Record<PokemonType, PokemonType[]> = {
+const STRONG_AGAINST: Record<CodemonType, CodemonType[]> = {
   fire: ["grass"],
   water: ["fire", "rock"],
   grass: ["water", "rock"],
@@ -118,7 +118,7 @@ export interface BattleOutcome {
   explanation: string; // why a type advantage applied, empty if none did
 }
 
-export const resolveBattle = (yours: Pokemon, theirs: Pokemon): BattleOutcome => {
+export const resolveBattle = (yours: Codemon, theirs: Codemon): BattleOutcome => {
   const yourType = yours.species.type;
   const theirType = theirs.species.type;
   let yourBonus = 0;
@@ -148,10 +148,10 @@ export const resolveBattle = (yours: Pokemon, theirs: Pokemon): BattleOutcome =>
 export const MAX_LEVEL = 99;
 const LEVEL_UP_CHANCE = 1 / 4;
 
-// After a win, every Pokemon that fought rolls once to gain a level, and
-// every gift Pokemon on the team gains one. Returns the ones that level up.
+// After a win, every Codemon that fought rolls once to gain a level, and
+// every gift Codemon on the team gains one. Returns the ones that level up.
 // `random` can be swapped out in tests.
-export const rollLevelUps = (team: Pokemon[], fought: Pokemon[], random: () => number = Math.random): Pokemon[] => {
+export const rollLevelUps = (team: Codemon[], fought: Codemon[], random: () => number = Math.random): Codemon[] => {
   const foughtUids = new Set(fought.map((p) => p.uid));
   return team.filter(
     (p) =>
@@ -161,7 +161,7 @@ export const rollLevelUps = (team: Pokemon[], fought: Pokemon[], random: () => n
 };
 
 // Catching a species you already have adds its level to the one on your team.
-export const addToTeam = (team: Pokemon[], caught: Pokemon): Pokemon[] => {
+export const addToTeam = (team: Codemon[], caught: Codemon): Codemon[] => {
   const existing = team.findIndex((p) => p.species.id === caught.species.id);
   if (existing === -1) return [...team, caught];
   return team.map((p, i) =>
@@ -169,4 +169,4 @@ export const addToTeam = (team: Pokemon[], caught: Pokemon): Pokemon[] => {
   );
 };
 
-export const hasLegendary = (team: Pokemon[]): boolean => team.some((p) => p.species.isLegendary);
+export const hasLegendary = (team: Codemon[]): boolean => team.some((p) => p.species.isLegendary);

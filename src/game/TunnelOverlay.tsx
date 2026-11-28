@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { fitCanvas } from "./sprites";
 import styles from "./game.module.css";
 
 const TUNNEL_MS = 2200;
@@ -17,25 +18,14 @@ const TunnelOverlay = ({ caption, onDone }: TunnelOverlayProps) => {
   onDoneRef.current = onDone;
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const resize = () => {
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    window.addEventListener("resize", resize);
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
 
     const start = performance.now();
     let raf = 0;
 
     const frame = (now: number) => {
-      const W = window.innerWidth;
-      const H = window.innerHeight;
+      const { width: W, height: H } = fitCanvas(ctx);
       const cx = W / 2;
       const cy = H / 2;
       const t = Math.min(1, (now - start) / TUNNEL_MS);
@@ -86,16 +76,13 @@ const TunnelOverlay = ({ caption, onDone }: TunnelOverlayProps) => {
     };
     raf = requestAnimationFrame(frame);
 
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
-    };
+    return () => cancelAnimationFrame(raf);
   }, []);
 
   return (
     <div className={styles.tunnel}>
       <canvas ref={canvasRef} className={styles.canvas} />
-      <p className={styles.tunnelCaption}>{caption}</p>
+      <div className={styles.tunnelCaption}>{caption}</div>
     </div>
   );
 };

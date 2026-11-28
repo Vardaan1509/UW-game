@@ -17,7 +17,8 @@ const NamePromptModal = ({ eyebrow, title, footer, buttonLabel, onSubmit }: Name
   const trimmed = name.trim();
 
   useEffect(() => {
-    inputRef.current?.focus();
+    // Without preventScroll, focusing jumps the page down to the game.
+    inputRef.current?.focus({ preventScroll: true });
   }, []);
 
   const submit = () => {
@@ -28,8 +29,8 @@ const NamePromptModal = ({ eyebrow, title, footer, buttonLabel, onSubmit }: Name
     <div className={styles.modalOverlay}>
       <div className={`${styles.modal} ${styles.nameModal}`}>
         <div className={styles.nameHeader}>
-          <p className={styles.eyebrow}>{eyebrow}</p>
-          <h2 className={styles.modalTitle}>{title}</h2>
+          <div className={styles.eyebrow}>{eyebrow}</div>
+          <div className={styles.modalTitle}>{title}</div>
         </div>
         <input
           ref={inputRef}
@@ -51,7 +52,7 @@ const NamePromptModal = ({ eyebrow, title, footer, buttonLabel, onSubmit }: Name
             {buttonLabel}
           </button>
         </div>
-        <p className={styles.nameFooter}>{footer}</p>
+        <div className={styles.nameFooter}>{footer}</div>
       </div>
     </div>
   );

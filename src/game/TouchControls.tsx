@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronIcon } from "./icons";
+import type { ChevronDirection } from "./icons";
 import styles from "./game.module.css";
 
-export type TouchDir = "up" | "down" | "left" | "right";
+export type TouchDir = ChevronDirection;
 
 interface TouchControlsProps {
   onPress: (dir: TouchDir) => void;
@@ -12,7 +13,7 @@ interface TouchControlsProps {
 // On-screen D-pad and A button for touch devices. Holding a direction keeps
 // the character walking, the same as holding a key.
 const TouchControls = ({ onPress, onRelease, onAction }: TouchControlsProps) => {
-  const dirButton = (dir: TouchDir, Icon: typeof ChevronUp) => (
+  const dirButton = (dir: TouchDir) => (
     <button
       aria-label={dir}
       onContextMenu={(e) => e.preventDefault()}
@@ -26,7 +27,7 @@ const TouchControls = ({ onPress, onRelease, onAction }: TouchControlsProps) => 
       onPointerLeave={() => onRelease(dir)}
       className={styles.dpadButton}
     >
-      <Icon className={styles.dpadIcon} />
+      <ChevronIcon direction={dir} className={styles.dpadIcon} />
     </button>
   );
 
@@ -35,13 +36,13 @@ const TouchControls = ({ onPress, onRelease, onAction }: TouchControlsProps) => 
       <div className={styles.touchRow}>
         <div className={styles.dpad}>
           <div />
-          {dirButton("up", ChevronUp)}
+          {dirButton("up")}
           <div />
-          {dirButton("left", ChevronLeft)}
+          {dirButton("left")}
           <div className={styles.dpadCenter} />
-          {dirButton("right", ChevronRight)}
+          {dirButton("right")}
           <div />
-          {dirButton("down", ChevronDown)}
+          {dirButton("down")}
           <div />
         </div>
 

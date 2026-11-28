@@ -1,6 +1,6 @@
 // Chiptune-style sound effects synthesized with the Web Audio API.
 
-import type { PokemonSpecies } from "./pokemon";
+import type { CodemonSpecies } from "./codemon";
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -21,6 +21,13 @@ class SoundEngine {
 
   unlock() {
     this.context();
+  }
+
+  // Frees the audio hardware when the game leaves the page. The next sound
+  // creates a fresh context.
+  close() {
+    if (this.ctx) void this.ctx.close();
+    this.ctx = null;
   }
 
   isMuted() {
@@ -139,7 +146,7 @@ class SoundEngine {
 
   // Each species gets a recognisable cry: the tone pattern comes from its
   // shape, and the pitch from a hash of its id.
-  pokemonCry(species: PokemonSpecies) {
+  codemonCry(species: CodemonSpecies) {
     if (species.isLegendary) {
       this.arpeggio([880, 1100, 1320], 180, 0.14, "square", 0.06);
       this.beep(1760, 320, "triangle", 0.05, 0.5);

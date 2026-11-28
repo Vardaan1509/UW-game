@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, Volume2, VolumeX } from "lucide-react";
 import {
   TILE_SIZE,
   MAPS,
@@ -10,34 +9,30 @@ import {
   warpAt,
   bumpMessage,
   examineMessage,
-  type Direction,
-  type MapId,
-  type Warp,
 } from "./world";
+import type { Direction, MapId, Warp } from "./world";
 import {
   drawTileCached,
   drawCharacter,
   drawBuildingLabel,
   drawMapLabel,
-  drawPokemon,
+  drawCodemon,
   drawTrain,
   drawCrossingLights,
+  fitCanvas,
 } from "./sprites";
-import { npcs, npcsOnMap, type NPC } from "./npcs";
-import {
-  MAX_LEVEL,
-  SPECIES,
-  addToTeam,
-  hasLegendary,
-  makePokemon,
-  rollWildEncounter,
-  type Pokemon,
-} from "./pokemon";
+import { npcs, npcsOnMap } from "./npcs";
+import type { NPC } from "./npcs";
+import { MAX_LEVEL, SPECIES, addToTeam, hasLegendary, makeCodemon, rollWildEncounter } from "./codemon";
+import type { Codemon } from "./codemon";
 import { sounds } from "./sounds";
+import { useLatest, useTimers } from "./hooks";
+import { CollapseIcon, ExpandIcon, KeyboardIcon, SoundOffIcon, SoundOnIcon } from "./icons";
 import BattleScreen from "./BattleScreen";
-import PokemonHUD, { TradeModal } from "./PokemonHUD";
+import CodemonHUD, { TradeModal } from "./CodemonHUD";
 import NamePromptModal from "./NamePromptModal";
-import TouchControls, { type TouchDir } from "./TouchControls";
+import TouchControls from "./TouchControls";
+import type { TouchDir } from "./TouchControls";
 import TunnelOverlay from "./TunnelOverlay";
 import styles from "./game.module.css";
 
@@ -73,7 +68,6 @@ const TOAST_MS = 2400;
 const BUMP_COOLDOWN_MS = 1200;
 const ANIM_TICK_MS = 400;
 const MAX_FRAME_MS = 50; // a long pause (background tab) shouldn't jump the trains forward
-const MAX_DPR = 1.5; // chunky pixel art gains nothing from more pixels, and phones slow down
 
 // ============ NPC MOVEMENT ============
 
@@ -223,25 +217,19 @@ const choiceAvailable = (s: DialogueState) =>
 // and skip the first line, so advancing is ignored this soon after opening.
 const OPEN_GUARD_MS = 350;
 
-// Keeps a ref in sync with the latest value, so the game loop and event
-// handlers can read current state without re-subscribing every render.
-const useLatest = <T,>(value: T) => {
-  const ref = useRef(value);
-  ref.current = value;
-  return ref;
-};
-
 interface BattleState {
-  team: Pokemon[];
-  opponents: Pokemon[];
+  team: Codemon[];
+  opponents: Codemon[];
   trainer?: NPC;
 }
 
-const ExploreGame = () => {
+const CodemonGame = () => {
+  const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const after = useTimers();
 
   const [playerName, setPlayerName] = useState<string | null>(null);
-  const [team, setTeam] = useState<Pokemon[]>([]);
+  const [team, setTeam] = useState<Codemon[]>([]);
   const [repels, setRepels] = useState(0);
   const [repelUntil, setRepelUntil] = useState<number | null>(null);
   const [dialogue, setDialogue] = useState<DialogueState | null>(null);
@@ -255,6 +243,8 @@ const ExploreGame = () => {
   const [toast, setToast] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => sounds.isMuted());
   const [isTouch, setIsTouch] = useState(false);
+  const [expanded, setExpanded] = useState(false); // filling the screen instead of its box on the page
+  const [active, setActive] = useState(false); // the player last clicked or tabbed into the game
 
   // Anything that pauses walking. Fading is tracked separately in a ref
   // because it has to take effect within the same frame.
@@ -269,6 +259,7 @@ const ExploreGame = () => {
   const goldenRef = useLatest(golden);
   const isChampionRef = useLatest(isChampion);
   const overlayOpenRef = useLatest(overlayOpen);
+  const keysEnabledRef = useLatest(active || expanded);
   const fadingRef = useRef(false);
 
   const player = useRef<Mover>(createMover(SPAWN.x, SPAWN.y, SPAWN.facing));
@@ -314,9 +305,60 @@ const ExploreGame = () => {
     };
   }, []);
 
-  useEffect(() => () => {
-    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+  // The game sits on a page with other content, so it only takes the
+  // keyboard after the player clicks or tabs into it, and lets go when they
+  // click or tab somewhere else. Otherwise the arrow keys and Space would
+  // stop scrolling the page.
+  useEffect(() => {
+    const track = (e: Event) => setActive(!!rootRef.current?.contains(e.target as Node));
+    document.addEventListener("pointerdown", track);
+    document.addEventListener("focusin", track);
+    return () => {
+      document.removeEventListener("pointerdown", track);
+      document.removeEventListener("focusin", track);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!active && !expanded) keys.current.clear();
+  }, [active, expanded]);
+
+  // Expanding uses real fullscreen where the browser allows it (not on
+  // iPhones), and otherwise just covers the window. Leaving fullscreen with
+  // Esc shrinks the game back into the page.
+  const toggleExpanded = useCallback(() => {
+    sounds.select();
+    if (expanded) {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      setExpanded(false);
+      return;
+    }
+    setExpanded(true);
+    rootRef.current?.requestFullscreen?.().catch(() => undefined);
+  }, [expanded]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setExpanded(false);
+    };
+    // Stops the page behind from scrolling while the game covers it.
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+    };
+  }, [expanded]);
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+      sounds.close();
+    },
+    []
+  );
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -349,13 +391,13 @@ const ExploreGame = () => {
     (w: Warp) => {
       placePlayer(w.to, w.toX, w.toY, w.facing);
       showToast(MAPS[w.to].name);
-      // Let the new room draw one frame before fading back in.
-      requestAnimationFrame(() => {
+      // Fade back in on the next tick, once the new room has started drawing.
+      after(0, () => {
         setFading(false);
         fadingRef.current = false;
       });
     },
-    [placePlayer, showToast]
+    [after, placePlayer, showToast]
   );
 
   const warpTo = useCallback(
@@ -364,16 +406,16 @@ const ExploreGame = () => {
       fadingRef.current = true;
       setFading(true);
       sounds.door();
-      window.setTimeout(() => {
+      after(FADE_MS, () => {
         if (w.tunnel) {
           sounds.tunnel();
           setTunnel({ caption: w.tunnel, warp: w });
         } else {
           arrive(w);
         }
-      }, FADE_MS);
+      });
     },
-    [arrive]
+    [after, arrive]
   );
 
   const tunnelRef = useLatest(tunnel);
@@ -393,11 +435,11 @@ const ExploreGame = () => {
     );
   }, []);
 
-  // ============ ITEMS AND POKEMON ============
+  // ============ ITEMS AND CODEMON ============
 
-  const givePokemon = useCallback(
+  const giveCodemon = useCallback(
     (speciesId: string) => {
-      const pk = makePokemon(speciesId);
+      const pk = makeCodemon(speciesId);
       setTeam((prev) => addToTeam(prev, pk));
       sounds.give();
       showToast(`Got ${pk.species.name} (Lv ${pk.level})!`);
@@ -415,11 +457,11 @@ const ExploreGame = () => {
     setRepels((n) => n - 1);
     applyRepel();
     sounds.select();
-    showToast("Used a Repel Spray. Wild Pokemon will stay away for 30 seconds.");
+    showToast("Used a Repel Spray. Wild Codemons will stay away for 30 seconds.");
   }, [applyRepel, repelsRef, showToast]);
 
   const tradeForRepel = useCallback(
-    (traded: Pokemon) => {
+    (traded: Codemon) => {
       setTrading(false);
       // The trade screen already blocks these, so this only guards misuse.
       if (traded.species.isLegendary || teamRef.current.length <= 1) return;
@@ -441,16 +483,16 @@ const ExploreGame = () => {
     if (teamRef.current.length === 0) {
       sounds.faint();
       setFainted(true);
-      window.setTimeout(() => {
+      after(FAINT_MS, () => {
         respawn();
         setFainted(false);
-        showToast("You fainted with no Pokemon! Talk to Vardaan outside E7 first.");
-      }, FAINT_MS);
+        showToast("You fainted with no Codemons! Talk to Vardaan outside E7 first.");
+      });
       return;
     }
     sounds.encounter();
     setBattle({ team: teamRef.current, opponents: [rollWildEncounter()] });
-  }, [overlayOpenRef, repelUntilRef, respawn, showToast, teamRef]);
+  }, [after, overlayOpenRef, repelUntilRef, respawn, showToast, teamRef]);
 
   const tryMove = useCallback(
     (direction: Direction) => {
@@ -507,16 +549,16 @@ const ExploreGame = () => {
     const npc = state.npc;
     setDialogue(null);
     talkedTo.current.add(npc.id);
-    if (npc.givesPokemon && !giftGiven.current.has(npc.id)) {
+    if (npc.givesCodemon && !giftGiven.current.has(npc.id)) {
       giftGiven.current.add(npc.id);
-      givePokemon(npc.givesPokemon);
+      giveCodemon(npc.givesCodemon);
     }
     if (state.isLegendaryReview) {
       setGolden(true);
       sounds.fanfare();
       showToast("Your name now shines gold!");
     }
-  }, [dialogueRef, givePokemon, showToast]);
+  }, [dialogueRef, giveCodemon, showToast]);
 
   const chooseOption = useCallback(
     (index: number) => {
@@ -530,7 +572,7 @@ const ExploreGame = () => {
         if (teamRef.current.length === 0) {
           setDialogue({
             ...state,
-            extraLines: ["You don't have any Pokemon yet! Talk to Vardaan outside E7 first."],
+            extraLines: ["You don't have any Codemons yet! Talk to Vardaan outside E7 first."],
             line: 0,
             choiceShown: false,
             isRepeat: false,
@@ -542,7 +584,7 @@ const ExploreGame = () => {
         sounds.encounter();
         setBattle({
           team: teamRef.current,
-          opponents: trainer.team.map((p) => makePokemon(p.pokemonId, p.level)),
+          opponents: trainer.team.map((p) => makeCodemon(p.codemonId, p.level)),
           trainer: state.npc,
         });
         return;
@@ -598,6 +640,7 @@ const ExploreGame = () => {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (!keysEnabledRef.current) return;
       // Let the name box receive keys normally.
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
@@ -617,7 +660,7 @@ const ExploreGame = () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [interact]);
+  }, [interact, keysEnabledRef]);
 
   const pressDir = useCallback((dir: TouchDir) => keys.current.add(TOUCH_KEY[dir]), []);
   const releaseDir = useCallback((dir: TouchDir) => keys.current.delete(TOUCH_KEY[dir]), []);
@@ -696,28 +739,6 @@ const ExploreGame = () => {
     [npcAt]
   );
 
-  // ============ CANVAS ============
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      canvas.style.width = `${window.innerWidth}px`;
-      canvas.style.height = `${window.innerHeight}px`;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.imageSmoothingEnabled = false;
-      }
-    };
-    resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
-
   // ============ GAME LOOP ============
 
   useEffect(() => {
@@ -756,8 +777,7 @@ const ExploreGame = () => {
       // Camera follows the player, stops at the map edges, and centres maps
       // smaller than the screen. Rounding keeps the tiles pixel-aligned.
       const pos = renderPosition(p, now, MOVE_MS);
-      const viewW = window.innerWidth;
-      const viewH = window.innerHeight;
+      const { width: viewW, height: viewH } = fitCanvas(ctx);
       const tilesW = viewW / TILE_SIZE;
       const tilesH = viewH / TILE_SIZE;
       const camX =
@@ -824,7 +844,7 @@ const ExploreGame = () => {
             const x = sx(at.x);
             const y = sy(at.y);
             if (npc.speciesId) {
-              drawPokemon(ctx, x, y + Math.sin(now / 350) * 1.5, TILE_SIZE, SPECIES[npc.speciesId]);
+              drawCodemon(ctx, x, y + Math.sin(now / 350) * 1.5, TILE_SIZE, SPECIES[npc.speciesId]);
             } else {
               drawCharacter(ctx, x, y, npc.color, npc.hair, s.facing, s.moving ? s.walkFrame : 0, npc.outfit);
             }
@@ -864,7 +884,7 @@ const ExploreGame = () => {
     (result: "win" | "lose", leveledUpUids: string[]) => {
       if (!battle) return;
       const leveled = new Set(leveledUpUids);
-      const levelAfter = (p: Pokemon) => (leveled.has(p.uid) ? Math.min(MAX_LEVEL, p.level + 1) : p.level);
+      const levelAfter = (p: Codemon) => (leveled.has(p.uid) ? Math.min(MAX_LEVEL, p.level + 1) : p.level);
       if (leveled.size > 0) {
         setTeam((prev) => prev.map((p) => (leveled.has(p.uid) ? { ...p, level: levelAfter(p) } : p)));
       }
@@ -916,20 +936,29 @@ const ExploreGame = () => {
   );
 
   return (
-    <div className={styles.root}>
+    <div ref={rootRef} tabIndex={-1} className={`${styles.root} ${expanded ? styles.expanded : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
 
       <div className={styles.fade} style={{ opacity: fading ? 1 : 0 }} />
 
-      <button
-        onClick={() => setMuted(sounds.toggle())}
-        className={styles.muteButton}
-        aria-label={muted ? "Unmute" : "Mute"}
-      >
-        {muted ? <VolumeX className={styles.icon} /> : <Volume2 className={styles.icon} />}
-      </button>
+      <div className={styles.topButtons}>
+        <button
+          onClick={() => setMuted(sounds.toggle())}
+          className={styles.iconButton}
+          aria-label={muted ? "Unmute" : "Mute"}
+        >
+          {muted ? <SoundOffIcon className={styles.icon} /> : <SoundOnIcon className={styles.icon} />}
+        </button>
+        <button
+          onClick={toggleExpanded}
+          className={styles.iconButton}
+          aria-label={expanded ? "Exit full screen" : "Full screen"}
+        >
+          {expanded ? <CollapseIcon className={styles.icon} /> : <ExpandIcon className={styles.icon} />}
+        </button>
+      </div>
 
-      <PokemonHUD
+      <CodemonHUD
         team={team}
         repelUntil={repelUntil}
         repels={repels}
@@ -940,11 +969,15 @@ const ExploreGame = () => {
       {!isTouch && (
         <div className={styles.controlsHelp}>
           <div className={styles.controlsTitle}>
-            <Keyboard className={styles.iconSmall} /> Controls
+            <KeyboardIcon className={styles.iconSmall} /> Controls
           </div>
           <div>WASD / Arrows: move</div>
           <div>Space / E: talk &amp; look</div>
         </div>
+      )}
+
+      {!isTouch && !active && !expanded && playerName !== null && (
+        <div className={styles.focusHint}>Click the game to play</div>
       )}
 
       {fainted && <div className={styles.faintFlash} />}
@@ -973,6 +1006,9 @@ const ExploreGame = () => {
           footer="Your name will appear above your character."
           buttonLabel="Start"
           onSubmit={(name) => {
+            // Pressing Enter in the auto-focused box counts as joining in, so
+            // the keyboard works straight away.
+            setActive(true);
             setPlayerName(name);
             sounds.select();
             showToast(`Welcome, ${name}!`);
@@ -1006,30 +1042,34 @@ const drawHint = (ctx: CanvasRenderingContext2D, cx: number, cy: number, now: nu
   ctx.fillText("!", cx, y + 1);
 };
 
-// Bobbing Pokeball over trainers who still want to battle.
+// Bobbing red diamond with crossed swords over trainers who still want to battle.
 const drawTrainerBadge = (ctx: CanvasRenderingContext2D, cx: number, cy: number, now: number) => {
-  const y = cy + Math.sin(now / 300) * 1.5;
-  const r = 6;
+  const r = 8;
   ctx.save();
+  ctx.translate(cx, cy + Math.sin(now / 300) * 1.5);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
   ctx.fillStyle = "#ef4444";
-  ctx.beginPath();
-  ctx.arc(cx, y, r, Math.PI, 0);
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(cx, y, r, 0, Math.PI);
-  ctx.fill();
   ctx.strokeStyle = "#1e293b";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(cx, y, r, 0, Math.PI * 2);
-  ctx.moveTo(cx - r, y);
-  ctx.lineTo(cx + r, y);
-  ctx.stroke();
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(cx, y, 2, 0, Math.PI * 2);
+  ctx.moveTo(0, -r);
+  ctx.lineTo(r, 0);
+  ctx.lineTo(0, r);
+  ctx.lineTo(-r, 0);
+  ctx.closePath();
   ctx.fill();
+  ctx.stroke();
+
+  // Two blades crossing in the middle.
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-3, -3);
+  ctx.lineTo(3, 3);
+  ctx.moveTo(3, -3);
+  ctx.lineTo(-3, 3);
   ctx.stroke();
   ctx.restore();
 };
@@ -1082,11 +1122,11 @@ const DialogueBox = ({ state, playerName, onAdvance, onChoose }: DialogueBoxProp
           <span className={styles.speakerName}>{state.npc.name}</span>
           <span className={styles.speakerRole}>· {state.npc.role}</span>
         </div>
-        <p className={styles.dialogueText}>{text}</p>
+        <div className={styles.dialogueText}>{text}</div>
 
         {choice ? (
           <div className={styles.choice}>
-            <p className={styles.choiceQuestion}>{choice.question}</p>
+            <div className={styles.choiceQuestion}>{choice.question}</div>
             <div className={styles.choiceOptions}>
               {choice.options.map((o, i) => (
                 <button key={o.label} onClick={() => onChoose(i)} className={styles.choiceButton}>
@@ -1107,4 +1147,4 @@ const DialogueBox = ({ state, playerName, onAdvance, onChoose }: DialogueBoxProp
   );
 };
 
-export default ExploreGame;
+export default CodemonGame;

@@ -1,8 +1,9 @@
 // Everyone you can talk to: dialogue, gifts, wandering and trainer battles.
 // Dialogue lines can include {name}, which becomes the player's name.
 
-import { CHAMPION_SPOT, GUIDE_SPOT, MAPS, SPAWN, isSolid, type Direction, type MapId } from "./world";
-import { SPECIES } from "./pokemon";
+import { CHAMPION_SPOT, GUIDE_SPOT, MAPS, SPAWN, isSolid } from "./world";
+import type { Direction, MapId } from "./world";
+import { SPECIES } from "./codemon";
 import type { OutfitStyle } from "./sprites";
 
 export interface NPCChoice {
@@ -22,13 +23,13 @@ export interface WanderArea {
   h: number;
 }
 
-export interface TrainerPokemon {
-  pokemonId: string;
+export interface TrainerCodemon {
+  codemonId: string;
   level: number;
 }
 
 export interface TrainerBattle {
-  team: TrainerPokemon[]; // sent out in order
+  team: TrainerCodemon[]; // sent out in order
   isChampion?: boolean; // beating them makes the player Champion instead of giving a Repel Spray
   winLines: string[]; // after you beat them
   loseLines: string[]; // after they beat you
@@ -52,8 +53,8 @@ export interface NPC {
   legendaryReview?: string[]; // shown once when the player brings a legendary
   choice?: NPCChoice;
   repeatOffersChoice?: boolean; // offer the choice again after `dialogueRepeat`
-  givesPokemon?: string;
-  speciesId?: string; // drawn as this Pokemon instead of a person
+  givesCodemon?: string;
+  speciesId?: string; // drawn as this Codemon instead of a person
   hideAfterGift?: boolean; // disappears once its gift is taken
   wander?: WanderArea;
   trainer?: TrainerBattle;
@@ -101,7 +102,7 @@ const wanderers: NPC[] = [
     "lena", "Lena", "3A Mathematics", "campus", [3, 13],
     { x: 2, y: 13, w: 14, h: 2 },
     { color: "#ec4899", hair: "#6b3a1f" },
-    ["I have a midterm in an hour and I'm out here talking to you.", "Water beats fire. That's honestly all I remember about Pokemon."]
+    ["I have a midterm in an hour and I'm out here talking to you.", "Water beats fire. That's honestly all I remember about Codemons."]
   ),
   student(
     "omar", "Omar", "4B Computer Engineering", "campus", [30, 14],
@@ -119,13 +120,13 @@ const wanderers: NPC[] = [
     "nina", "Nina", "1B Biology", "campus", [5, 16],
     { x: 1, y: 15, w: 14, h: 6 },
     { color: "#a855f7", hair: "#1f2937" },
-    ["If you beat a trainer, they might give you a Repel Spray.", "Use it before walking through the tall grass and the wild Pokemon leave you alone for a bit."]
+    ["If you beat a trainer, they might give you a Repel Spray.", "Use it before walking through the tall grass and the wild Codemons leave you alone for a bit."]
   ),
   student(
     "theo", "Theo", "3B Architecture", "campus", [20, 27],
     { x: 2, y: 27, w: 36, h: 2 },
     { color: "#ef4444", hair: "#78350f" },
-    ["Nobody comes down here. It's the quietest spot on campus.", "Well, apart from the Pokemon in the grass."]
+    ["Nobody comes down here. It's the quietest spot on campus.", "Well, apart from the Codemons in the grass."]
   ),
   student(
     "ravi", "Ravi", "4A Statistics", "campus", [15, 1],
@@ -184,11 +185,11 @@ const trainers: NPC[] = [
   trainer(
     "jordan", "Jordan", "Trainer", "campus", [13, 20], 3,
     { color: "#22c55e", hair: "#3b2416" },
-    ["Hey! You look new. I just caught my first Pokemon.", "Want to battle? I'll go easy on you."],
+    ["Hey! You look new. I just caught my first Codemon.", "Want to battle? I'll go easy on you."],
     {
-      team: [{ pokemonId: "leafling", level: 3 }],
+      team: [{ codemonId: "leafling", level: 3 }],
       winLines: ["Wow, you're good! Here, take this Repel Spray."],
-      loseLines: ["Ha, I won! Catch a few more Pokemon and try again."],
+      loseLines: ["Ha, I won! Catch a few more Codemons and try again."],
       defeatedLines: ["Good battle! I'm going to go train in the grass."],
     }
   ),
@@ -197,7 +198,7 @@ const trainers: NPC[] = [
     { color: "#f97316", hair: "#111827" },
     ["My Emberling has been training all term.", "Think you can handle some fire?"],
     {
-      team: [{ pokemonId: "emberling", level: 6 }],
+      team: [{ codemonId: "emberling", level: 6 }],
       winLines: ["Put out by a rookie. Fine, here's a Repel Spray."],
       loseLines: ["Too hot to handle? Water beats fire, just saying."],
       defeatedLines: ["I'll get you next time."],
@@ -208,7 +209,7 @@ const trainers: NPC[] = [
     { color: "#3b82f6", hair: "#0f172a" },
     ["The SLC is my turf.", "Nobody gets past me without a battle."],
     {
-      team: [{ pokemonId: "aquapaw", level: 9 }],
+      team: [{ codemonId: "aquapaw", level: 9 }],
       winLines: ["Okay, okay, you can pass. Take this Repel Spray."],
       loseLines: ["Not today! Come back with a stronger team."],
       defeatedLines: ["The SLC is your turf now, I guess."],
@@ -219,7 +220,7 @@ const trainers: NPC[] = [
     { color: "#78716c", hair: "#1f2937" },
     ["You found me. I train down here where it's quiet.", "My Rockjaw doesn't lose often."],
     {
-      team: [{ pokemonId: "rockjaw", level: 12 }],
+      team: [{ codemonId: "rockjaw", level: 12 }],
       winLines: ["Didn't see that coming. You earned this Repel Spray."],
       loseLines: ["Rock beats flying. Something to think about."],
       defeatedLines: ["Back to training. You were tough."],
@@ -230,7 +231,7 @@ const trainers: NPC[] = [
     { color: "#eab308", hair: "#111827" },
     ["I'm on my way to the CSC office, but I've always got time for a battle.", "Fair warning: Sparkbee is fast."],
     {
-      team: [{ pokemonId: "sparkbee", level: 14 }],
+      team: [{ codemonId: "sparkbee", level: 14 }],
       winLines: ["Impressive. Here's a Repel Spray. Say hi to Codey for me."],
       loseLines: ["Electric beats water and flying. You'll need a different plan."],
       defeatedLines: ["You're the strongest trainer I've seen on campus."],
@@ -251,22 +252,22 @@ const storyNPCs: NPC[] = [
     color: "#e11d48",
     hair: "#0f172a",
     outfit: "trainer",
-    givesPokemon: "honkling",
+    givesCodemon: "honkling",
     dialogue: [
       "Hey {name}! I'm Vardaan. Welcome to UW.",
       "Walk with the arrow keys or WASD, and press Space or E to talk. On a phone, use the D-pad and the A button.",
-      "The tall grass south of here is full of wild Pokemon. Walk through it and you'll run into them.",
+      "The tall grass south of here is full of wild Codemons. Walk through it and you'll run into them.",
       "Battles come down to level and type. Water beats fire, fire beats grass, grass beats water. Win and you catch the wild one.",
       "Catch one you already have and their levels stack, so duplicates make your team stronger.",
-      "Every Pokemon that fights in a battle you win might also gain a level.",
-      "Gift Pokemon can't be caught twice, so they gain a level after every battle you win, even if they sit it out.",
-      "Never walk into the grass without a Pokemon, though. You'll faint and end up back here.",
+      "Every Codemon that fights in a battle you win might also gain a level.",
+      "Gift Codemons can't be caught twice, so they gain a level after every battle you win, even if they sit it out.",
+      "Never walk into the grass without a Codemon, though. You'll faint and end up back here.",
       "Trainers around campus will battle you. Beat them and they'll give you a Repel Spray.",
-      "When you beat a trainer's Pokemon, yours stays in to face their next one.",
+      "When you beat a trainer's Codemon, yours stays in to face their next one.",
       "North of E7 are the ION tracks. Only cross at the crossings, and wait if a train's coming.",
       "Past the tracks are DC, MC and SLC. MC is open, and I hear the CSC office inside has a surprise.",
       "There's also a tunnel from MC to PAC. I'll be waiting there on the throne whenever you're ready to take it from me.",
-      "And if you ever catch a legendary Pokemon, bring it back here to me.",
+      "And if you ever catch a legendary Codemon, bring it back here to me.",
       "Here, take this goose to get started. Every Waterloo student ends up with one eventually.",
     ],
     dialogueRepeat: [
@@ -309,9 +310,9 @@ const storyNPCs: NPC[] = [
     },
     trainer: {
       team: [
-        { pokemonId: "codey", level: 60 },
-        { pokemonId: "honkling", level: 60 },
-        { pokemonId: "rockjaw", level: 60 },
+        { codemonId: "codey", level: 60 },
+        { codemonId: "honkling", level: 60 },
+        { codemonId: "rockjaw", level: 60 },
       ],
       isChampion: true,
       winLines: [
@@ -332,7 +333,7 @@ const storyNPCs: NPC[] = [
     color: "#5aaff5",
     hair: "#5aaff5",
     speciesId: "codey",
-    givesPokemon: "codey",
+    givesCodemon: "codey",
     hideAfterGift: true,
     dialogue: [
       "A blue creature with big round glasses is sitting on the rug.",
@@ -368,9 +369,9 @@ const validateNPCs = () => {
     if (a && (n.x < a.x || n.x >= a.x + a.w || n.y < a.y || n.y >= a.y + a.h)) {
       throw new Error(`NPC ${n.id} starts outside its wander area`);
     }
-    const trainerIds = n.trainer?.team.map((p) => p.pokemonId) ?? [];
-    for (const id of [...trainerIds, n.givesPokemon, n.speciesId]) {
-      if (id && !SPECIES[id]) throw new Error(`NPC ${n.id} refers to unknown Pokemon ${id}`);
+    const trainerIds = n.trainer?.team.map((p) => p.codemonId) ?? [];
+    for (const id of [...trainerIds, n.givesCodemon, n.speciesId]) {
+      if (id && !SPECIES[id]) throw new Error(`NPC ${n.id} refers to unknown Codemon ${id}`);
     }
   }
 };

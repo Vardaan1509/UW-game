@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, ShieldAlert, X } from "lucide-react";
-import type { Pokemon } from "./pokemon";
-import PokemonSprite from "./PokemonSprite";
+import { ChevronIcon, CloseIcon, ShieldIcon } from "./icons";
+import type { Codemon } from "./codemon";
+import CodemonSprite from "./CodemonSprite";
 import styles from "./game.module.css";
 
-interface PokemonHUDProps {
-  team: Pokemon[];
+interface CodemonHUDProps {
+  team: Codemon[];
   repelUntil: number | null;
   repels: number;
   onUseRepel: () => void;
   onOpenTrade: () => void;
 }
 
-const PokemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: PokemonHUDProps) => {
+const CodemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: CodemonHUDProps) => {
   const [open, setOpen] = useState(true);
   const [now, setNow] = useState(Date.now());
   const repelActive = repelUntil !== null && now < repelUntil;
@@ -35,7 +35,7 @@ const PokemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: Pokem
     <>
       {repelActive && (
         <div className={styles.repelBadge}>
-          <ShieldAlert className={styles.repelIcon} />
+          <ShieldIcon className={styles.repelIcon} />
           <span className={styles.repelTime}>Repel: {Math.ceil((repelUntil! - now) / 1000)}s</span>
         </div>
       )}
@@ -43,26 +43,26 @@ const PokemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: Pokem
       <div className={styles.teamPanel} style={{ top: repelActive ? 60 : 16 }}>
         {team.length === 0 ? (
           <div className={styles.teamEmpty}>
-            <p className={styles.teamEmptyTitle}>No Pokemon yet</p>
-            <p className={styles.teamEmptyHint}>Talk to Vardaan outside E7</p>
+            <div className={styles.teamEmptyTitle}>No Codemons yet</div>
+            <div className={styles.teamEmptyHint}>Talk to Vardaan outside E7</div>
           </div>
         ) : (
           <>
             <button onClick={() => setOpen(!open)} className={styles.teamToggle}>
               <span className={styles.teamTitle}>Team ({team.length})</span>
-              {open ? <ChevronUp className={styles.chevron} /> : <ChevronDown className={styles.chevron} />}
+              {open ? <ChevronIcon direction="up" className={styles.chevron} /> : <ChevronIcon direction="down" className={styles.chevron} />}
             </button>
             {open && (
               <div className={styles.teamList}>
                 {team.map((p) => (
-                  <PokemonRow key={p.uid} pokemon={p} />
+                  <CodemonRow key={p.uid} codemon={p} />
                 ))}
                 <button
                   onClick={onOpenTrade}
                   disabled={!canTrade}
                   className={`${styles.smallButton} ${styles.tradeButton}`}
                 >
-                  {canTrade ? "Trade for Repel Spray" : "Need 2+ Pokemon to trade"}
+                  {canTrade ? "Trade for Repel Spray" : "Need 2+ Codemons to trade"}
                 </button>
               </div>
             )}
@@ -83,26 +83,26 @@ const PokemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: Pokem
   );
 };
 
-const PokemonRow = ({ pokemon }: { pokemon: Pokemon }) => (
-  <div className={`${styles.teamRow} ${pokemon.species.isLegendary ? styles.teamRowLegendary : ""}`}>
-    <PokemonSprite species={pokemon.species} size={40} />
+const CodemonRow = ({ codemon }: { codemon: Codemon }) => (
+  <div className={`${styles.teamRow} ${codemon.species.isLegendary ? styles.teamRowLegendary : ""}`}>
+    <CodemonSprite species={codemon.species} size={40} />
     <div className={styles.info}>
       <div className={styles.cardName}>
-        {pokemon.species.isLegendary && "★ "}
-        {pokemon.species.name}
+        {codemon.species.isLegendary && "★ "}
+        {codemon.species.name}
       </div>
       <div className={styles.rowMeta}>
-        <span className={styles.level}>Lv {pokemon.level}</span>
-        <span className={styles.rowType}>{pokemon.species.type}</span>
+        <span className={styles.level}>Lv {codemon.level}</span>
+        <span className={styles.rowType}>{codemon.species.type}</span>
       </div>
     </div>
   </div>
 );
 
 interface TradeModalProps {
-  team: Pokemon[];
+  team: Codemon[];
   onCancel: () => void;
-  onConfirm: (p: Pokemon) => void;
+  onConfirm: (p: Codemon) => void;
 }
 
 export const TradeModal = ({ team, onCancel, onConfirm }: TradeModalProps) => (
@@ -110,23 +110,23 @@ export const TradeModal = ({ team, onCancel, onConfirm }: TradeModalProps) => (
     <div className={`${styles.modal} ${styles.tradeModal}`}>
       <div className={styles.tradeHeader}>
         <div>
-          <p className={`${styles.eyebrow} ${styles.eyebrowGreen}`}>Repel Shop</p>
-          <h2 className={styles.modalTitle}>Trade a Pokemon</h2>
+          <div className={`${styles.eyebrow} ${styles.eyebrowGreen}`}>Repel Shop</div>
+          <div className={styles.modalTitle}>Trade a Codemon</div>
         </div>
         <button onClick={onCancel} className={styles.closeButton} aria-label="Close">
-          <X className={styles.closeIcon} />
+          <CloseIcon className={styles.closeIcon} />
         </button>
       </div>
-      <p className={styles.tradeText}>
-        Trade one Pokemon for a Repel Spray, used straight away. Wild Pokemon stay away for 30
+      <div className={styles.tradeText}>
+        Trade one Codemon for a Repel Spray, used straight away. Wild Codemons stay away for 30
         seconds. You can't trade a legendary.
-      </p>
+      </div>
       <div className={styles.tradeGrid}>
         {team.map((p) => {
           const legendary = !!p.species.isLegendary;
           return (
             <button key={p.uid} onClick={() => onConfirm(p)} disabled={legendary} className={styles.tradeCard}>
-              <PokemonSprite species={p.species} size={48} />
+              <CodemonSprite species={p.species} size={48} />
               <div className={styles.cardName}>
                 {legendary && "★ "}
                 {p.species.name}
@@ -140,4 +140,4 @@ export const TradeModal = ({ team, onCancel, onConfirm }: TradeModalProps) => (
   </div>
 );
 
-export default PokemonHUD;
+export default CodemonHUD;

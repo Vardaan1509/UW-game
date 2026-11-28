@@ -1,7 +1,8 @@
 // All game art, drawn in code in a bright Game Boy Advance overworld style.
 
-import { TILE_SIZE, type Building, type Direction, type TileType } from "./world";
-import type { PokemonSpecies } from "./pokemon";
+import { TILE_SIZE } from "./world";
+import type { Building, Direction, TileType } from "./world";
+import type { CodemonSpecies } from "./codemon";
 
 const PIX = TILE_SIZE / 10;
 
@@ -1455,14 +1456,14 @@ function drawOfficeCoatFront(q: Cell, p: CharPalette) {
   q(9.5, 14, 1, 1, p.shirtDark);
 }
 
-// ============ POKEMON ============
+// ============ CODEMON ============
 
-export const drawPokemon = (
+export const drawCodemon = (
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   size: number,
-  species: PokemonSpecies
+  species: CodemonSpecies
 ) => {
   const p = size / 10;
   const Q = (gx: number, gy: number, w: number, h: number, c: string) => {
@@ -1573,7 +1574,7 @@ function drawGoose(
   x: number,
   y: number,
   size: number,
-  species: PokemonSpecies
+  species: CodemonSpecies
 ) {
   const { R } = grid20(ctx, x, y, size);
   const body = species.primary;
@@ -1622,7 +1623,7 @@ function drawCodey(
   x: number,
   y: number,
   size: number,
-  species: PokemonSpecies
+  species: CodemonSpecies
 ) {
   const { q, R } = grid20(ctx, x, y, size);
   const blue = species.primary;
@@ -1883,3 +1884,28 @@ function shade(hex: string, amt: number): string {
   b = Math.max(0, Math.min(255, b));
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
 }
+
+// ============ CANVAS SIZE ============
+
+// Chunky pixel art gains nothing from more pixels, and phones slow down.
+const MAX_DPR = 1.5;
+
+// Matches the canvas's pixel buffer to its size on screen. Called every
+// frame, it only does work after a resize. Returns the drawable size in CSS
+// pixels.
+export const fitCanvas = (ctx: CanvasRenderingContext2D) => {
+  const canvas = ctx.canvas;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+  const bufferW = Math.floor(width * dpr);
+  const bufferH = Math.floor(height * dpr);
+  if (canvas.width !== bufferW || canvas.height !== bufferH) {
+    // Resizing the buffer resets the context, so its settings are reapplied.
+    canvas.width = bufferW;
+    canvas.height = bufferH;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+  return { width, height };
+};

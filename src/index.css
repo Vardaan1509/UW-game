@@ -1,15 +1,24 @@
-/* Page styles for running the game on its own. The game's styles live in
+/* Page styles for running the game on its own. The page mimics the CSC
+   site's 800px content column. The game's styles live in
    src/game/game.module.css. */
-
-html,
-body,
-#root {
-  height: 100%;
-}
 
 body {
   margin: 0;
-  font-family: Inter, system-ui, sans-serif;
-  background: #020617;
-  overscroll-behavior: none;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #2a2a62;
+  background: #ffffff;
+}
+
+.page {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 40px 20px 80px;
+}
+
+.page h1 {
+  margin: 0 0 8px;
+}
+
+.page p {
+  margin: 0 0 24px;
 }
