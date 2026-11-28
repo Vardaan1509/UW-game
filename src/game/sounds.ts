@@ -120,7 +120,8 @@ class SoundEngine {
     this.arpeggio([784, 988, 1175, 1568], 70, 0.06, "square", 0.045);
   }
 
-  honour() {
+  // Big moments: becoming Champion, or your name turning gold.
+  fanfare() {
     this.arpeggio([523, 659, 784, 1046, 784, 1046, 1319], 160, 0.15, "triangle", 0.05);
   }
 

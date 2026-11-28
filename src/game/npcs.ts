@@ -1,7 +1,7 @@
 // Everyone you can talk to: dialogue, gifts, wandering and trainer battles.
 // Dialogue lines can include {name}, which becomes the player's name.
 
-import { GUIDE_SPOT, MAPS, SPAWN, isSolid, type Direction, type MapId } from "./world";
+import { CHAMPION_SPOT, GUIDE_SPOT, MAPS, SPAWN, isSolid, type Direction, type MapId } from "./world";
 import { SPECIES } from "./pokemon";
 import type { OutfitStyle } from "./sprites";
 
@@ -22,10 +22,15 @@ export interface WanderArea {
   h: number;
 }
 
-export interface TrainerBattle {
+export interface TrainerPokemon {
   pokemonId: string;
   level: number;
-  winLines: string[]; // after you beat them (they hand over a Repel Spray)
+}
+
+export interface TrainerBattle {
+  team: TrainerPokemon[]; // sent out in order
+  isChampion?: boolean; // beating them makes the player Champion instead of giving a Repel Spray
+  winLines: string[]; // after you beat them
   loseLines: string[]; // after they beat you
   defeatedLines: string[]; // talking to them again once beaten
 }
@@ -43,6 +48,7 @@ export interface NPC {
   outfit?: OutfitStyle;
   dialogue: string[];
   dialogueRepeat?: string[]; // shown instead of `dialogue` after the first conversation
+  dialogueChampion?: string[]; // shown instead of `dialogueRepeat` once the player is Champion
   legendaryReview?: string[]; // shown once when the player brings a legendary
   choice?: NPCChoice;
   repeatOffersChoice?: boolean; // offer the choice again after `dialogueRepeat`
@@ -137,7 +143,8 @@ const wanderers: NPC[] = [
 
 // ============ TRAINERS ============
 // They stand still and ask for a battle, and give a Repel Spray when beaten.
-// Levels rise the further they are from the start.
+// Levels rise the further they are from the start. The Champion is in the
+// story NPCs below.
 
 const trainer = (
   id: string,
@@ -179,8 +186,7 @@ const trainers: NPC[] = [
     { color: "#22c55e", hair: "#3b2416" },
     ["Hey! You look new. I just caught my first Pokemon.", "Want to battle? I'll go easy on you."],
     {
-      pokemonId: "leafling",
-      level: 3,
+      team: [{ pokemonId: "leafling", level: 3 }],
       winLines: ["Wow, you're good! Here, take this Repel Spray."],
       loseLines: ["Ha, I won! Catch a few more Pokemon and try again."],
       defeatedLines: ["Good battle! I'm going to go train in the grass."],
@@ -191,8 +197,7 @@ const trainers: NPC[] = [
     { color: "#f97316", hair: "#111827" },
     ["My Emberling has been training all term.", "Think you can handle some fire?"],
     {
-      pokemonId: "emberling",
-      level: 6,
+      team: [{ pokemonId: "emberling", level: 6 }],
       winLines: ["Put out by a rookie. Fine, here's a Repel Spray."],
       loseLines: ["Too hot to handle? Water beats fire, just saying."],
       defeatedLines: ["I'll get you next time."],
@@ -203,8 +208,7 @@ const trainers: NPC[] = [
     { color: "#3b82f6", hair: "#0f172a" },
     ["The SLC is my turf.", "Nobody gets past me without a battle."],
     {
-      pokemonId: "aquapaw",
-      level: 9,
+      team: [{ pokemonId: "aquapaw", level: 9 }],
       winLines: ["Okay, okay, you can pass. Take this Repel Spray."],
       loseLines: ["Not today! Come back with a stronger team."],
       defeatedLines: ["The SLC is your turf now, I guess."],
@@ -215,8 +219,7 @@ const trainers: NPC[] = [
     { color: "#78716c", hair: "#1f2937" },
     ["You found me. I train down here where it's quiet.", "My Rockjaw doesn't lose often."],
     {
-      pokemonId: "rockjaw",
-      level: 12,
+      team: [{ pokemonId: "rockjaw", level: 12 }],
       winLines: ["Didn't see that coming. You earned this Repel Spray."],
       loseLines: ["Rock beats flying. Something to think about."],
       defeatedLines: ["Back to training. You were tough."],
@@ -227,8 +230,7 @@ const trainers: NPC[] = [
     { color: "#eab308", hair: "#111827" },
     ["I'm on my way to the CSC office, but I've always got time for a battle.", "Fair warning: Sparkbee is fast."],
     {
-      pokemonId: "sparkbee",
-      level: 14,
+      team: [{ pokemonId: "sparkbee", level: 14 }],
       winLines: ["Impressive. Here's a Repel Spray. Say hi to Codey for me."],
       loseLines: ["Electric beats water and flying. You'll need a different plan."],
       defeatedLines: ["You're the strongest trainer I've seen on campus."],
@@ -259,22 +261,65 @@ const storyNPCs: NPC[] = [
       "Every Pokemon that fights in a battle you win might also gain a level.",
       "Never walk into the grass without a Pokemon, though. You'll faint and end up back here.",
       "Trainers around campus will battle you. Beat them and they'll give you a Repel Spray.",
+      "When you beat a trainer's Pokemon, yours stays in to face their next one.",
       "North of E7 are the ION tracks. Only cross at the crossings, and wait if a train's coming.",
       "Past the tracks are DC, MC and SLC. MC is open, and I hear the CSC office inside has a surprise.",
-      "There's also a tunnel from MC to PAC, where the gym is.",
+      "There's also a tunnel from MC to PAC. I'll be waiting there on the throne whenever you're ready to take it from me.",
       "And if you ever catch a legendary Pokemon, bring it back here to me.",
       "Here, take this goose to get started. Every Waterloo student ends up with one eventually.",
     ],
     dialogueRepeat: [
       "Hey again, {name}.",
-      "Head north across the ION tracks to MC. The CSC office is inside, and the tunnel to PAC.",
+      "When you're ready to take my throne, I'll be waiting at PAC. The tunnel's inside MC.",
+    ],
+    dialogueChampion: [
+      "Hey, Champion {name}!",
+      "I still can't believe you took my throne. The cloak suits you, though.",
     ],
     legendaryReview: [
       "Wait. {name}, is that a Compileon on your team?",
       "Nobody catches one of those. I've been here for years and I've never seen one.",
-      "This belongs in the CSC Hall of Fame.",
-      "What name should go on your plaque?",
+      "From now on, your name shines gold.",
     ],
+  },
+  {
+    id: "champion",
+    name: "Champion Vardaan",
+    role: "Waterloo region",
+    mapId: "pac",
+    x: CHAMPION_SPOT.x,
+    y: CHAMPION_SPOT.y,
+    color: "#e11d48",
+    hair: "#0f172a",
+    outfit: "champion",
+    dialogue: [
+      "So you made it to the top of PAC, {name}.",
+      "I'm the Champion of the Waterloo region. My team has never lost.",
+      "Beat all three of them and the throne is yours.",
+    ],
+    dialogueRepeat: ["Back to try for the throne?"],
+    repeatOffersChoice: true,
+    choice: {
+      question: "Battle the Champion?",
+      options: [
+        { label: "Battle!", startsBattle: true, responseLines: [] },
+        { label: "Not yet", responseLines: ["Take your time. The throne isn't going anywhere."] },
+      ],
+    },
+    trainer: {
+      team: [
+        { pokemonId: "codey", level: 50 },
+        { pokemonId: "honkling", level: 50 },
+        { pokemonId: "rockjaw", level: 50 },
+      ],
+      isChampion: true,
+      winLines: [
+        "...You actually did it.",
+        "The throne is yours, Champion {name}. Take this cloak and wear it with pride.",
+      ],
+      loseLines: ["Not yet. Train harder, then come back and try again."],
+      defeatedLines: ["You're the Champion now, {name}. I'm just here for the view."],
+    },
   },
   {
     id: "codey",
@@ -322,7 +367,8 @@ const validateNPCs = () => {
     if (a && (n.x < a.x || n.x >= a.x + a.w || n.y < a.y || n.y >= a.y + a.h)) {
       throw new Error(`NPC ${n.id} starts outside its wander area`);
     }
-    for (const id of [n.trainer?.pokemonId, n.givesPokemon, n.speciesId]) {
+    const trainerIds = n.trainer?.team.map((p) => p.pokemonId) ?? [];
+    for (const id of [...trainerIds, n.givesPokemon, n.speciesId]) {
       if (id && !SPECIES[id]) throw new Error(`NPC ${n.id} refers to unknown Pokemon ${id}`);
     }
   }

@@ -5,8 +5,8 @@ import PokemonSprite from "./PokemonSprite";
 
 interface BattleScreenProps {
   team: Pokemon[];
-  opponent: Pokemon;
-  trainerName?: string; // set for trainer battles: you win, but don't catch it
+  opponents: Pokemon[]; // one wild Pokemon, or a trainer's team in order
+  trainerName?: string; // set for trainer battles: you win, but don't catch anything
   onEnd: (result: "win" | "lose", leveledUpUids: string[]) => void;
 }
 
@@ -24,18 +24,23 @@ const LEVEL_UP_GAP_MS = 1300;
 const END_AFTER_WIN_MS = 2400;
 const END_AFTER_LOSS_MS = 1800;
 
-const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps) => {
+// Your Pokemon fight one at a time in the order you picked. A Pokemon that
+// wins stays in to face the opponent's next one; one that loses is replaced
+// by your next pick against the same opponent.
+const BattleScreen = ({ team, opponents, trainerName, onEnd }: BattleScreenProps) => {
   const [selecting, setSelecting] = useState(team.length > 1);
   const [selected, setSelected] = useState<Pokemon[]>(team.length === 1 ? [team[0]] : []);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [opponentIdx, setOpponentIdx] = useState(0);
   const [message, setMessage] = useState(
     trainerName
-      ? `${trainerName} sent out ${opponent.species.name} (Lv ${opponent.level})!`
-      : `A wild ${opponent.species.name} (Lv ${opponent.level}) appeared!`
+      ? `${trainerName} sent out ${opponents[0].species.name} (Lv ${opponents[0].level})!`
+      : `A wild ${opponents[0].species.name} (Lv ${opponents[0].level}) appeared!`
   );
   const [attacking, setAttacking] = useState(false);
-  const [opponentDefeated, setOpponentDefeated] = useState(false);
+  const [opponentFainted, setOpponentFainted] = useState(false);
   const [activeFainted, setActiveFainted] = useState(false);
+  const opponent = opponents[opponentIdx];
 
   // Every step of the sequence is a timeout. Track them so none fire after
   // the battle screen closes.
@@ -45,11 +50,12 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
   };
   useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
 
+  // Each opponent cries as it's sent out.
   useEffect(() => {
     sounds.pokemonCry(opponent.species);
   }, [opponent]);
 
-  const runAttack = (party: Pokemon[], idx: number) => {
+  const runAttack = (party: Pokemon[], idx: number, oppIdx: number) => {
     const active = party[idx];
     setActiveIdx(idx);
     setAttacking(true);
@@ -58,22 +64,38 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
 
     after(ATTACK_MS, () => {
       setAttacking(false);
-      const { outcome, explanation } = resolveBattle(active, opponent);
+      const { outcome, explanation } = resolveBattle(active, opponents[oppIdx]);
       if (explanation) setMessage(explanation);
 
       after(explanation ? EXPLANATION_MS : 0, () => {
-        if (outcome === "win") finishWin(party.slice(0, idx + 1));
-        else faint(party, idx);
+        if (outcome === "lose") faint(party, idx, oppIdx);
+        else if (oppIdx + 1 < opponents.length) defeatOpponent(party, idx, oppIdx);
+        else finishWin(party.slice(0, idx + 1));
       });
     });
   };
 
+  // One of the trainer's Pokemon is down, but they have more.
+  const defeatOpponent = (party: Pokemon[], idx: number, oppIdx: number) => {
+    setOpponentFainted(true);
+    setMessage(`${trainerName}'s ${opponents[oppIdx].species.name} fainted!`);
+    sounds.faint();
+    after(FAINT_MS, () => {
+      const next = oppIdx + 1;
+      setOpponentIdx(next);
+      setOpponentFainted(false);
+      setMessage(`${trainerName} sent out ${opponents[next].species.name} (Lv ${opponents[next].level})!`);
+      after(SEND_OUT_MS, () => runAttack(party, idx, next));
+    });
+  };
+
   const finishWin = (fought: Pokemon[]) => {
-    setOpponentDefeated(true);
+    const last = opponents[opponents.length - 1];
+    setOpponentFainted(true);
     setMessage(
       trainerName
-        ? `You defeated ${trainerName}'s ${opponent.species.name}!`
-        : `You won! ${opponent.species.isLegendary ? "The legendary " : ""}${opponent.species.name} was caught!`
+        ? `You defeated ${trainerName}!`
+        : `You won! ${last.species.isLegendary ? "The legendary " : ""}${last.species.name} was caught!`
     );
     sounds.victory();
     if (!trainerName) after(700, () => sounds.catchSound());
@@ -90,7 +112,7 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
     );
   };
 
-  const faint = (party: Pokemon[], idx: number) => {
+  const faint = (party: Pokemon[], idx: number, oppIdx: number) => {
     setActiveFainted(true);
     setMessage(`${party[idx].species.name} fainted!`);
     sounds.faint();
@@ -99,7 +121,7 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
       const next = idx + 1;
       if (next < party.length) {
         setMessage(`Go, ${party[next].species.name}!`);
-        after(NEXT_UP_MS, () => runAttack(party, next));
+        after(NEXT_UP_MS, () => runAttack(party, next, oppIdx));
         return;
       }
       setMessage(trainerName ? `You're out of Pokemon! ${trainerName} wins.` : "You have no more Pokemon! You lost!");
@@ -111,7 +133,7 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
   const startFight = (party: Pokemon[]) => {
     setSelecting(false);
     setMessage(`Go, ${party[0].species.name}!`);
-    after(SEND_OUT_MS, () => runAttack(party, 0));
+    after(SEND_OUT_MS, () => runAttack(party, 0, 0));
   };
 
   // With a single Pokemon there's nothing to choose, so the fight starts itself.
@@ -134,7 +156,7 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
       <PartySelect
         team={team}
         selected={selected}
-        opponent={opponent}
+        opponents={opponents}
         trainerName={trainerName}
         onToggle={toggleSelect}
         onStart={() => {
@@ -153,15 +175,16 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
       <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(255,255,255,0.02)_2px,rgba(255,255,255,0.02)_3px)]" />
 
       <div className="relative w-full max-w-4xl px-8 flex flex-col gap-6">
-        <div className="flex justify-end">
+        <div className="flex justify-end items-start gap-4">
+          {opponents.length > 1 && <TeamQueue team={opponents} activeIdx={opponentIdx} />}
           <div className="flex flex-col items-center gap-2">
             <StatBar pokemon={opponent} side="opponent" />
             <PokemonSprite
               species={opponent.species}
               size={SPRITE_SIZE}
               sparkles={!!opponent.species.isLegendary}
-              className={`transition-transform duration-150 ${attacking ? "translate-x-2 -translate-y-2" : ""} ${
-                opponentDefeated ? "opacity-30 scale-90" : ""
+              className={`transition-all duration-200 ${attacking ? "translate-x-2 -translate-y-2" : ""} ${
+                opponentFainted ? "opacity-30 scale-90" : ""
               }`}
             />
           </div>
@@ -178,24 +201,7 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
             />
             <StatBar pokemon={active} side="yours" />
           </div>
-          {selected.length > 1 && (
-            <div className="flex flex-col gap-1 mb-6">
-              {selected.map((p, i) => (
-                <div
-                  key={p.uid}
-                  className={`px-2 py-0.5 text-xs font-mono rounded ${
-                    i === activeIdx
-                      ? "bg-blue-600 text-white"
-                      : i < activeIdx
-                        ? "bg-slate-800 text-slate-500 line-through"
-                        : "bg-slate-700 text-slate-300"
-                  }`}
-                >
-                  {i + 1}. {p.species.name}
-                </div>
-              ))}
-            </div>
-          )}
+          {selected.length > 1 && <TeamQueue team={selected} activeIdx={activeIdx} />}
         </div>
 
         <div className="mt-4 bg-slate-950/90 border-4 border-slate-700 rounded-lg p-5 shadow-2xl backdrop-blur">
@@ -205,6 +211,26 @@ const BattleScreen = ({ team, opponent, trainerName, onEnd }: BattleScreenProps)
     </div>
   );
 };
+
+// A short list of a side's Pokemon: done ones crossed out, the active one lit.
+const TeamQueue = ({ team, activeIdx }: { team: Pokemon[]; activeIdx: number }) => (
+  <div className="flex flex-col gap-1 mb-6">
+    {team.map((p, i) => (
+      <div
+        key={p.uid}
+        className={`px-2 py-0.5 text-xs font-mono rounded ${
+          i === activeIdx
+            ? "bg-blue-600 text-white"
+            : i < activeIdx
+              ? "bg-slate-800 text-slate-500 line-through"
+              : "bg-slate-700 text-slate-300"
+        }`}
+      >
+        {i + 1}. {p.species.name}
+      </div>
+    ))}
+  </div>
+);
 
 const StatBar = ({ pokemon, side }: { pokemon: Pokemon; side: "yours" | "opponent" }) => {
   const legendary = !!pokemon.species.isLegendary;
@@ -232,13 +258,13 @@ const StatBar = ({ pokemon, side }: { pokemon: Pokemon; side: "yours" | "opponen
 interface PartySelectProps {
   team: Pokemon[];
   selected: Pokemon[];
-  opponent: Pokemon;
+  opponents: Pokemon[];
   trainerName?: string;
   onToggle: (p: Pokemon) => void;
   onStart: () => void;
 }
 
-const PartySelect = ({ team, selected, opponent, trainerName, onToggle, onStart }: PartySelectProps) => (
+const PartySelect = ({ team, selected, opponents, trainerName, onToggle, onStart }: PartySelectProps) => (
   <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 animate-in fade-in duration-300 p-6">
     <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(30,64,175,0.2),transparent_60%)]" />
 
@@ -248,8 +274,13 @@ const PartySelect = ({ team, selected, opponent, trainerName, onToggle, onStart 
           {trainerName ? `${trainerName} wants to battle!` : "Wild Encounter"}
         </p>
         <h2 className="text-white text-2xl font-bold">
-          {opponent.species.isLegendary && "★ "}
-          {opponent.species.name} <span className="text-yellow-400">Lv {opponent.level}</span>
+          {opponents.map((o, i) => (
+            <span key={o.uid}>
+              {i > 0 && <span className="text-slate-500">, </span>}
+              {o.species.isLegendary && "★ "}
+              {o.species.name} <span className="text-yellow-400">Lv {o.level}</span>
+            </span>
+          ))}
         </h2>
         <p className="text-slate-400 mt-2 text-sm">
           Choose up to {MAX_PARTY} Pokemon for your battle team. They'll fight in the order picked.

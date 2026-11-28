@@ -4,7 +4,6 @@ import {
   TILE_SIZE,
   MAPS,
   SPAWN,
-  HALL_OF_FAME_SPOT,
   isSolid,
   isTallGrass,
   buildingAt,
@@ -223,30 +222,6 @@ const choiceAvailable = (s: DialogueState) =>
 // and skip the first line, so advancing is ignored this soon after opening.
 const OPEN_GUARD_MS = 350;
 
-// ============ HALL OF FAME ============
-
-interface HonouredTrainer {
-  name: string;
-}
-
-const HONOURED_LOOK = { shirt: "#d4a72c", hair: "#1a1008" };
-
-const honouredNPC = (h: HonouredTrainer): NPC => ({
-  id: "honoured",
-  name: h.name,
-  role: "Hall of Fame",
-  mapId: "csc",
-  x: HALL_OF_FAME_SPOT.x,
-  y: HALL_OF_FAME_SPOT.y,
-  color: HONOURED_LOOK.shirt,
-  hair: HONOURED_LOOK.hair,
-  dialogue: [
-    `I'm ${h.name}, the trainer who caught a Compileon.`,
-    "My name's on the plaque now. Not bad, right?",
-    "Good luck out there.",
-  ],
-});
-
 // Keeps a ref in sync with the latest value, so the game loop and event
 // handlers can read current state without re-subscribing every render.
 const useLatest = <T,>(value: T) => {
@@ -257,7 +232,7 @@ const useLatest = <T,>(value: T) => {
 
 interface BattleState {
   team: Pokemon[];
-  opponent: Pokemon;
+  opponents: Pokemon[];
   trainer?: NPC;
 }
 
@@ -271,8 +246,8 @@ const ExploreGame = () => {
   const [dialogue, setDialogue] = useState<DialogueState | null>(null);
   const [battle, setBattle] = useState<BattleState | null>(null);
   const [trading, setTrading] = useState(false);
-  const [askingHonourName, setAskingHonourName] = useState(false);
-  const [honoured, setHonoured] = useState<HonouredTrainer | null>(null);
+  const [golden, setGolden] = useState(false); // earned by showing a legendary to Vardaan
+  const [isChampion, setIsChampion] = useState(false);
   const [tunnel, setTunnel] = useState<{ caption: string; warp: Warp } | null>(null);
   const [fading, setFading] = useState(false);
   const [fainted, setFainted] = useState(false);
@@ -283,14 +258,15 @@ const ExploreGame = () => {
   // Anything that pauses walking. Fading is tracked separately in a ref
   // because it has to take effect within the same frame.
   const overlayOpen =
-    playerName === null || !!dialogue || !!battle || trading || askingHonourName || !!tunnel || fainted;
+    playerName === null || !!dialogue || !!battle || trading || !!tunnel || fainted;
 
   const playerNameRef = useLatest(playerName);
   const teamRef = useLatest(team);
   const repelsRef = useLatest(repels);
   const repelUntilRef = useLatest(repelUntil);
   const dialogueRef = useLatest(dialogue);
-  const honouredRef = useLatest(honoured);
+  const goldenRef = useLatest(golden);
+  const isChampionRef = useLatest(isChampion);
   const overlayOpenRef = useLatest(overlayOpen);
   const fadingRef = useRef(false);
 
@@ -303,7 +279,6 @@ const ExploreGame = () => {
   const talkedTo = useRef<Set<string>>(new Set());
   const giftGiven = useRef<Set<string>>(new Set());
   const defeatedTrainers = useRef<Set<string>>(new Set());
-  const legendaryReviewed = useRef(false);
   const toastTimer = useRef<number | null>(null);
   const lastBump = useRef({ text: "", at: 0 });
 
@@ -417,14 +392,6 @@ const ExploreGame = () => {
     );
   }, []);
 
-  const honouredAt = useCallback(
-    (x: number, y: number): HonouredTrainer | null =>
-      mapIdRef.current === "csc" && x === HALL_OF_FAME_SPOT.x && y === HALL_OF_FAME_SPOT.y
-        ? honouredRef.current
-        : null,
-    [honouredRef]
-  );
-
   // ============ ITEMS AND POKEMON ============
 
   const givePokemon = useCallback(
@@ -481,7 +448,7 @@ const ExploreGame = () => {
       return;
     }
     sounds.encounter();
-    setBattle({ team: teamRef.current, opponent: rollWildEncounter() });
+    setBattle({ team: teamRef.current, opponents: [rollWildEncounter()] });
   }, [overlayOpenRef, repelUntilRef, respawn, showToast, teamRef]);
 
   const tryMove = useCallback(
@@ -544,10 +511,11 @@ const ExploreGame = () => {
       givePokemon(npc.givesPokemon);
     }
     if (state.isLegendaryReview) {
-      legendaryReviewed.current = true;
-      setAskingHonourName(true);
+      setGolden(true);
+      sounds.fanfare();
+      showToast("Your name now shines gold!");
     }
-  }, [dialogueRef, givePokemon]);
+  }, [dialogueRef, givePokemon, showToast]);
 
   const chooseOption = useCallback(
     (index: number) => {
@@ -573,7 +541,7 @@ const ExploreGame = () => {
         sounds.encounter();
         setBattle({
           team: teamRef.current,
-          opponent: makePokemon(trainer.pokemonId, trainer.level),
+          opponents: trainer.team.map((p) => makePokemon(p.pokemonId, p.level)),
           trainer: state.npc,
         });
         return;
@@ -592,14 +560,16 @@ const ExploreGame = () => {
     const met = talkedTo.current.has(npc.id);
     if (npc.trainer && defeatedTrainers.current.has(npc.id)) {
       setDialogue(openDialogue(npc, { extraLines: npc.trainer.defeatedLines }));
-    } else if (npc.legendaryReview && met && !legendaryReviewed.current && hasLegendary(teamRef.current)) {
+    } else if (npc.legendaryReview && met && !goldenRef.current && hasLegendary(teamRef.current)) {
       setDialogue(openDialogue(npc, { extraLines: npc.legendaryReview, isLegendaryReview: true }));
+    } else if (met && isChampionRef.current && npc.dialogueChampion) {
+      setDialogue(openDialogue(npc, { extraLines: npc.dialogueChampion }));
     } else if (met && npc.dialogueRepeat) {
       setDialogue(openDialogue(npc, { extraLines: npc.dialogueRepeat, isRepeat: true }));
     } else {
       setDialogue(openDialogue(npc));
     }
-  }, [teamRef]);
+  }, [goldenRef, isChampionRef, teamRef]);
 
   const interact = useCallback(() => {
     if (dialogueRef.current) {
@@ -618,19 +588,10 @@ const ExploreGame = () => {
       talkTo(npc);
       return;
     }
-    const h = honouredAt(nx, ny);
-    if (h) {
-      sounds.talk();
-      setDialogue(openDialogue(honouredNPC(h)));
-      return;
-    }
     if (warpAt(map, nx, ny)) return;
-    const msg =
-      map.tiles[ny]?.[nx] === "hallOfFame" && honouredRef.current
-        ? `CSC Hall of Fame. ${honouredRef.current.name}: caught a legendary Compileon.`
-        : examineMessage(map, nx, ny);
+    const msg = examineMessage(map, nx, ny);
     if (msg) showToast(msg);
-  }, [advanceDialogue, dialogueRef, honouredAt, honouredRef, npcAt, overlayOpenRef, showToast, talkTo]);
+  }, [advanceDialogue, dialogueRef, npcAt, overlayOpenRef, showToast, talkTo]);
 
   // ============ KEYBOARD ============
 
@@ -874,30 +835,15 @@ const ExploreGame = () => {
         });
       }
 
-      const h = honouredRef.current;
-      if (h && map.id === "csc") {
-        const { x: hx, y: hy } = HALL_OF_FAME_SPOT;
-        sprites.push({
-          y: hy,
-          draw: () => {
-            const x = sx(hx);
-            const y = sy(hy) - 6; // standing up on the pedestal
-            drawSparkles(ctx, x + TILE_SIZE / 2, y + TILE_SIZE / 2, now);
-            drawCharacter(ctx, x, y, HONOURED_LOOK.shirt, HONOURED_LOOK.hair, 0, 0, "trainer");
-            drawNameLabel(ctx, x + TILE_SIZE / 2, y - 4, h.name, "#facc15");
-            if (facedByPlayer(hx, hy)) drawHint(ctx, x + TILE_SIZE / 2, y - 20, now);
-          },
-        });
-      }
-
       sprites.push({
         y: pos.y,
         draw: () => {
           const x = sx(pos.x);
           const y = sy(pos.y);
-          drawCharacter(ctx, x, y, "#0891b2", "#0f172a", p.facing, p.moving ? p.walkFrame : 0, "trainer");
+          const outfit = isChampionRef.current ? "champion" : "trainer";
+          drawCharacter(ctx, x, y, "#0891b2", "#0f172a", p.facing, p.moving ? p.walkFrame : 0, outfit);
           const name = playerNameRef.current;
-          if (name) drawNameLabel(ctx, x + TILE_SIZE / 2, y - 4, name, "#ffffff");
+          if (name) drawNameLabel(ctx, x + TILE_SIZE / 2, y - 4, name, goldenRef.current);
         },
       });
 
@@ -909,7 +855,7 @@ const ExploreGame = () => {
 
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [honouredRef, overlayOpenRef, playerNameRef, startEncounter, tryMove, updateNPCs, updateTrains]);
+  }, [goldenRef, isChampionRef, overlayOpenRef, playerNameRef, startEncounter, tryMove, updateNPCs, updateTrains]);
 
   // ============ BATTLE RESULTS ============
 
@@ -923,15 +869,22 @@ const ExploreGame = () => {
       }
       setBattle(null);
 
-      // Trainers give a Repel Spray when beaten. Losing to one just means a
-      // rematch later, so the player stays where they are.
-      const { trainer, opponent } = battle;
+      // Trainers give a Repel Spray when beaten, and the Champion gives the
+      // title. Losing to one just means a rematch later, so the player stays
+      // where they are.
+      const { trainer } = battle;
       if (trainer?.trainer) {
         if (result === "win") {
           defeatedTrainers.current.add(trainer.id);
-          setRepels((n) => n + 1);
-          sounds.give();
-          showToast("Got a Repel Spray!");
+          if (trainer.trainer.isChampion) {
+            setIsChampion(true);
+            sounds.fanfare();
+            showToast("You're the new Champion of the Waterloo region!");
+          } else {
+            setRepels((n) => n + 1);
+            sounds.give();
+            showToast("Got a Repel Spray!");
+          }
         }
         const lines = result === "win" ? trainer.trainer.winLines : trainer.trainer.loseLines;
         setDialogue(openDialogue(trainer, { extraLines: lines }));
@@ -943,12 +896,13 @@ const ExploreGame = () => {
         respawn();
         return;
       }
+      const opponent = battle.opponents[0];
       const name = opponent.species.name;
       const existing = teamRef.current.find((p) => p.species.id === opponent.species.id);
       setTeam((prev) => addToTeam(prev, opponent));
       const legendaryNote = !opponent.species.isLegendary
         ? ""
-        : legendaryReviewed.current
+        : goldenRef.current
           ? " It's a legendary!"
           : " It's a legendary! Show it to Vardaan outside E7.";
       showToast(
@@ -957,17 +911,7 @@ const ExploreGame = () => {
           : `Caught ${name} (Lv ${opponent.level})!${legendaryNote}`
       );
     },
-    [battle, respawn, showToast, teamRef]
-  );
-
-  const honourTrainer = useCallback(
-    (name: string) => {
-      setHonoured({ name });
-      setAskingHonourName(false);
-      sounds.honour();
-      showToast(`${name} is in the CSC Hall of Fame! Visit the CSC office in MC.`);
-    },
-    [showToast]
+    [battle, goldenRef, respawn, showToast, teamRef]
   );
 
   return (
@@ -1020,7 +964,7 @@ const ExploreGame = () => {
       {battle && (
         <BattleScreen
           team={battle.team}
-          opponent={battle.opponent}
+          opponents={battle.opponents}
           trainerName={battle.trainer?.name}
           onEnd={handleBattleEnd}
         />
@@ -1039,17 +983,6 @@ const ExploreGame = () => {
             sounds.select();
             showToast(`Welcome, ${name}!`);
           }}
-        />
-      )}
-
-      {askingHonourName && (
-        <NamePromptModal
-          eyebrow="Vardaan asks"
-          title="What name goes in the Hall of Fame?"
-          footer="You'll be honoured in the CSC office inside MC."
-          buttonLabel="Honour me"
-          initialValue={playerName ?? ""}
-          onSubmit={honourTrainer}
         />
       )}
 
@@ -1107,27 +1040,26 @@ const drawTrainerBadge = (ctx: CanvasRenderingContext2D, cx: number, cy: number,
   ctx.restore();
 };
 
+const GOLD = "#facc15";
+
 // Dark pill with a name in it, centred on cx with its bottom at baseY.
-const drawNameLabel = (ctx: CanvasRenderingContext2D, cx: number, baseY: number, text: string, color: string) => {
+// A golden name gets gold text and a gold border.
+const drawNameLabel = (ctx: CanvasRenderingContext2D, cx: number, baseY: number, text: string, golden: boolean) => {
   ctx.font = "bold 10px monospace";
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   const w = ctx.measureText(text).width;
+  const left = cx - w / 2 - 4;
+  const top = baseY - 12;
   ctx.fillStyle = "rgba(15,23,42,0.85)";
-  ctx.fillRect(cx - w / 2 - 4, baseY - 12, w + 8, 14);
-  ctx.fillStyle = color;
-  ctx.fillText(text, cx, baseY);
-};
-
-// Gold sparkles circling the honoured trainer.
-const drawSparkles = (ctx: CanvasRenderingContext2D, cx: number, cy: number, now: number) => {
-  for (let i = 0; i < 6; i++) {
-    const a = now / 900 + (i * Math.PI * 2) / 6;
-    const r = 18 + Math.sin(now / 400 + i) * 3;
-    const size = 1.5 + ((Math.sin(now / 200 + i * 2) + 1) / 2) * 1.5;
-    ctx.fillStyle = i % 2 === 0 ? "#fde68a" : "#facc15";
-    ctx.fillRect(cx + Math.cos(a) * r - size / 2, cy + Math.sin(a) * r * 0.6 - size / 2, size, size);
+  ctx.fillRect(left, top, w + 8, 14);
+  if (golden) {
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(left + 0.5, top + 0.5, w + 7, 13);
   }
+  ctx.fillStyle = golden ? GOLD : "#ffffff";
+  ctx.fillText(text, cx, baseY);
 };
 
 // ============ DIALOGUE BOX ============

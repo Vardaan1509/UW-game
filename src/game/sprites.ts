@@ -543,7 +543,7 @@ const drawBench = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
 // Tiles whose look changes with the 400 ms animation tick.
 const ANIMATED_TILES = new Set<TileType>(["water", "royalSconce"]);
 
-// ============ TUNNEL DOOR & HALL OF FAME ============
+// ============ TUNNEL DOOR ============
 
 const drawTunnelDoor = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
   drawWall(ctx, x, y);
@@ -560,39 +560,6 @@ const drawTunnelDoor = (ctx: CanvasRenderingContext2D, x: number, y: number) => 
   // A faint warm light far down the tunnel
   P(ctx, x, y, 4.4, 3.4, 1.2, 1.2, "#5a4318");
   P(ctx, x, y, 4.7, 3.7, 0.6, 0.6, "#f0c050");
-};
-
-const drawHallOfFame = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
-  drawWall(ctx, x, y);
-  // Gold-framed plaque with a star
-  P(ctx, x, y, 1, 1.6, 8, 6, "#8a6a1c");
-  P(ctx, x, y, 1.4, 2, 7.2, 5.2, "#e0b84a");
-  P(ctx, x, y, 2, 2.6, 6, 4, "#3a2a12");
-  P(ctx, x, y, 4.5, 3.1, 1, 3, "#f6d670");
-  P(ctx, x, y, 3.3, 4.1, 3.4, 1, "#f6d670");
-  P(ctx, x, y, 3.9, 3.6, 2.2, 2, "#f6d670");
-  P(ctx, x, y, 2.6, 6, 4.8, 0.3, "#c99a30");
-};
-
-const drawPedestal = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
-  drawFloor(ctx, x, y);
-  // Round marble plinth with a gold rim
-  ctx.fillStyle = "rgba(0,0,0,0.2)";
-  ctx.beginPath();
-  ctx.ellipse(x + 5 * PIX, y + 8.6 * PIX, 4.4 * PIX, 1.2 * PIX, 0, 0, Math.PI * 2);
-  ctx.fill();
-  P(ctx, x, y, 1, 4.6, 8, 4, "#d8d4ce");
-  P(ctx, x, y, 1, 4.6, 8, 0.8, "#c9a23a");
-  P(ctx, x, y, 1, 8, 8, 0.6, "#a8a29a");
-  P(ctx, x, y, 1.6, 5.6, 0.6, 2.4, "#ece9e4");
-  ctx.fillStyle = "#e8c860";
-  ctx.beginPath();
-  ctx.ellipse(x + 5 * PIX, y + 4.6 * PIX, 4 * PIX, 1.1 * PIX, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#f2efe9";
-  ctx.beginPath();
-  ctx.ellipse(x + 5 * PIX, y + 4.5 * PIX, 3.4 * PIX, 0.8 * PIX, 0, 0, Math.PI * 2);
-  ctx.fill();
 };
 
 // ============ PAC (ROYAL GYM HALL) ============
@@ -987,10 +954,6 @@ const drawTile = (
       return drawBench(ctx, x, y);
     case "doorTunnel":
       return drawTunnelDoor(ctx, x, y);
-    case "hallOfFame":
-      return drawHallOfFame(ctx, x, y);
-    case "pedestal":
-      return drawPedestal(ctx, x, y);
     case "royalTop":
       return drawRoyalTop(ctx, x, y);
     case "royalWall":
@@ -1073,7 +1036,7 @@ export const drawTileCached = (
 // People are drawn on a 20x20 grid (2px cells at TILE_SIZE 40) with a dark
 // outline, a few shades per colour and single-pixel eyes.
 
-export type OutfitStyle = "casual" | "trainer" | "labCoat" | "officeCoat";
+export type OutfitStyle = "casual" | "trainer" | "champion" | "labCoat" | "officeCoat";
 
 type Cell = (gx: number, gy: number, w: number, h: number, color: string) => void;
 
@@ -1132,20 +1095,30 @@ export const drawCharacter = (
     walkFrame,
   };
 
+  // The Champion wears the trainer cap plus a cloak. From the front and side
+  // the cloak hangs behind the body, so it's drawn first.
+  const cap = outfit === "trainer" || outfit === "champion";
+  const cloak = outfit === "champion";
+
   if (direction === 0) {
+    if (cloak) drawCloakBehindFront(q, p);
     drawCharFront(q, p);
-    if (outfit === "trainer") drawTrainerCapFront(q, p);
-    else if (outfit === "labCoat") {
+    if (cap) drawTrainerCapFront(q, p);
+    if (cloak) drawCloakShouldersFront(q);
+    if (outfit === "labCoat") {
       drawLabCoatFront(q, p);
       drawGlassesFront(q, p);
     } else if (outfit === "officeCoat") drawOfficeCoatFront(q, p);
   } else if (direction === 1) {
     drawCharBack(q, p);
-    if (outfit === "trainer") drawTrainerCapBack(q, p);
+    if (cap) drawTrainerCapBack(q, p);
+    if (cloak) drawCloakBack(q, p);
   } else {
     const facingRight = direction === 3;
+    if (cloak) drawCloakBehindSide(q, p, facingRight);
     drawCharSide(q, p, facingRight);
-    if (outfit === "trainer") drawTrainerCapSide(q, p, facingRight);
+    if (cap) drawTrainerCapSide(q, p, facingRight);
+    if (cloak) drawCloakShoulderSide(q, facingRight);
   }
 };
 
@@ -1284,6 +1257,80 @@ function drawCharSide(q: Cell, p: CharPalette, facingRight: boolean) {
   }
   q(6, 17, 1, 2, p.outline);
   q(13, 17, 1, 2, p.outline);
+}
+
+// ==== Champion cloak ====
+// Black with gold trim and a crimson lining, in Waterloo black and gold.
+
+const CLOAK = {
+  cloth: "#17141c",
+  fold: "#2d2836",
+  lining: "#a3192c",
+  gold: "#d9aa3a",
+  goldLight: "#f3d27a",
+};
+
+// The cloak's hem swings out a little on the second walk frame.
+const cloakSwing = (p: CharPalette) => (p.walkFrame === 1 ? 0.5 : 0);
+
+function drawCloakBehindFront(q: Cell, p: CharPalette) {
+  const s = cloakSwing(p);
+  q(3.5 - s, 11, 13 + 2 * s, 7.5, CLOAK.cloth);
+  q(4 - s, 11.5, 0.6, 6.5, CLOAK.lining);
+  q(15.4 + s, 11.5, 0.6, 6.5, CLOAK.lining);
+  q(3.5 - s, 11, 0.5, 7.5, CLOAK.gold);
+  q(16 + s, 11, 0.5, 7.5, CLOAK.gold);
+  q(3.5 - s, 18, 2.5, 0.5, CLOAK.gold);
+  q(14 + s, 18, 2.5, 0.5, CLOAK.gold);
+}
+
+// Shoulders and the gold chain that holds the cloak on, drawn over the shirt.
+function drawCloakShouldersFront(q: Cell) {
+  q(4.5, 10.6, 2.8, 1.3, CLOAK.cloth);
+  q(12.7, 10.6, 2.8, 1.3, CLOAK.cloth);
+  q(4.5, 10.6, 2.8, 0.4, CLOAK.gold);
+  q(12.7, 10.6, 2.8, 0.4, CLOAK.gold);
+  q(7.3, 11.3, 5.4, 0.4, CLOAK.gold);
+  q(9.4, 11.1, 1.2, 0.9, CLOAK.goldLight);
+}
+
+// Narrow at the shoulders and flaring towards the hem, so it reads as cloth.
+function drawCloakBack(q: Cell, p: CharPalette) {
+  const s = cloakSwing(p);
+  q(5.5, 10.8, 9, 1.7, CLOAK.cloth);
+  q(5, 12.5, 10, 2, CLOAK.cloth);
+  q(4.5 - s, 14.5, 11 + 2 * s, 3, CLOAK.cloth);
+  // Lining shows where the hem flares out
+  q(4.5 - s, 15, 0.5, 2.5, CLOAK.lining);
+  q(15 + s, 15, 0.5, 2.5, CLOAK.lining);
+  // Folds
+  q(7.5, 13, 0.4, 4.5, CLOAK.fold);
+  q(12.1, 13, 0.4, 4.5, CLOAK.fold);
+  // Gold collar and hem
+  q(5.5, 10.8, 9, 0.5, CLOAK.gold);
+  q(4.5 - s, 17.5, 11 + 2 * s, 0.5, CLOAK.gold);
+  // Gold diamond emblem
+  q(9.5, 12.8, 1, 0.6, CLOAK.goldLight);
+  q(9, 13.4, 2, 1, CLOAK.gold);
+  q(9.5, 14.4, 1, 0.6, CLOAK.gold);
+}
+
+function drawCloakBehindSide(q: Cell, p: CharPalette, facingRight: boolean) {
+  const s = cloakSwing(p);
+  // The cloak trails out behind, further on the second walk frame.
+  const x = facingRight ? 3.5 - s : 12.5;
+  const w = 4 + s;
+  const edge = facingRight ? x : x + w - 0.4;
+  q(x, 11, w, 7.5, CLOAK.cloth);
+  q(facingRight ? x + 0.4 : x + w - 1, 11.5, 0.6, 6.5, CLOAK.lining);
+  q(edge, 11, 0.4, 7.5, CLOAK.gold);
+  q(x, 18, w, 0.5, CLOAK.gold);
+}
+
+function drawCloakShoulderSide(q: Cell, facingRight: boolean) {
+  q(facingRight ? 6 : 10.5, 10.6, 3.5, 1.2, CLOAK.cloth);
+  q(facingRight ? 6 : 10.5, 10.6, 3.5, 0.4, CLOAK.gold);
+  q(facingRight ? 11.6 : 7.6, 11.2, 0.8, 0.8, CLOAK.goldLight);
 }
 
 // ==== Outfits drawn over the base body ====

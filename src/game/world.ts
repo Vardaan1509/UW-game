@@ -41,8 +41,6 @@ export type TileType =
   | "bookshelf"
   | "bench"
   | "doorTunnel"
-  | "hallOfFame"
-  | "pedestal"
   // PAC (royal gym hall)
   | "royalTop"
   | "royalWall"
@@ -329,8 +327,6 @@ const LEGEND: Record<string, TileType> = {
   k: "bookshelf",
   b: "bench",
   U: "doorTunnel",
-  H: "hallOfFame",
-  P: "pedestal",
   // PAC
   A: "royalTop",
   Q: "royalWall",
@@ -389,20 +385,18 @@ const MC_TUNNEL_DOOR = { x: 16, y: 1 };
 const MC_EXIT = { x: 10, y: 11 };
 
 // CSC office: computers along the back wall, a couch, and Codey on the rug.
-// H is the Hall of Fame plaque; P is the pedestal an honoured trainer stands on.
 const CSC_ROWS = [
   "#^^^^^^^^^^^#",
-  "#=W=N=B===H=#",
+  "#=W=N=B===W=#",
   "#kddd...dddp#",
   "#k..........#",
-  "#....rrr..P.#",
+  "#....rrr....#",
   "#....rrr....#",
   "#.......ccc.#",
   "#p..........#",
   "######E######",
 ];
 const CSC_EXIT = { x: 6, y: 8 };
-export const HALL_OF_FAME_SPOT = { x: 10, y: 4 };
 
 // PAC gym hall: a red carpet runs from the entrance up a wide staircase to the
 // Gym Leader's throne on a raised platform. Three doors along the bottom wall.
@@ -425,6 +419,8 @@ const PAC_ROWS = [
   "#QQQRQQQQQDQQQQQRQQQ#",
 ];
 const PAC_ENTRANCE = { x: 10, y: 15 };
+// The Champion stands just in front of the throne, at the top of the stairs.
+export const CHAMPION_SPOT = { x: 10, y: 3 };
 
 const makeInterior = (
   id: MapId,
@@ -582,10 +578,8 @@ const EXAMINE_TEXT: Partial<Record<TileType, string>> = {
   crossbuck: "ION crossing. Look both ways.",
   sign: "A campus sign. You are here.",
   water: "A pond. The geese love it here.",
-  hallOfFame: "CSC Hall of Fame. Trainers who catch a legendary are honoured here.",
-  pedestal: "An empty pedestal. The plaque reads: reserved for a trainer who catches a legendary.",
-  throne: "The Gym Leader's throne. Nobody's here yet.",
-  royalCrest: "A gold crest. This is where the Waterloo Gym Leaders battle.",
+  throne: "The Champion's throne.",
+  royalCrest: "A gold crest. The Champion of the Waterloo region battles here.",
   royalBanner: "A black and gold banner.",
   royalSconce: "A torch flickers on the wall.",
   pillar: "A marble pillar with a gold capital.",
@@ -614,8 +608,8 @@ const validateMaps = () => {
   }
   if (!walkable("campus", SPAWN.x, SPAWN.y)) throw new Error("Spawn is on a solid tile");
   if (!walkable("campus", GUIDE_SPOT.x, GUIDE_SPOT.y)) throw new Error("Guide spot is on a solid tile");
-  if (MAPS.csc.tiles[HALL_OF_FAME_SPOT.y][HALL_OF_FAME_SPOT.x] !== "pedestal") {
-    throw new Error("Hall of Fame spot is not on the pedestal");
+  if (!walkable("pac", CHAMPION_SPOT.x, CHAMPION_SPOT.y) || MAPS.pac.tiles[CHAMPION_SPOT.y - 1][CHAMPION_SPOT.x] !== "throne") {
+    throw new Error("Champion spot must be a walkable tile just below the throne");
   }
 };
 validateMaps();

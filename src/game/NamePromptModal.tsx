@@ -7,25 +7,16 @@ interface NamePromptModalProps {
   title: string;
   footer: string;
   buttonLabel: string;
-  initialValue?: string;
   onSubmit: (name: string) => void;
 }
 
-const NamePromptModal = ({
-  eyebrow,
-  title,
-  footer,
-  buttonLabel,
-  initialValue = "",
-  onSubmit,
-}: NamePromptModalProps) => {
-  const [name, setName] = useState(initialValue);
+const NamePromptModal = ({ eyebrow, title, footer, buttonLabel, onSubmit }: NamePromptModalProps) => {
+  const [name, setName] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const trimmed = name.trim();
 
   useEffect(() => {
     inputRef.current?.focus();
-    inputRef.current?.select();
   }, []);
 
   const submit = () => {
