@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_LEVEL, resolveBattle, rollLevelUps, type Pokemon } from "./pokemon";
 import { sounds } from "./sounds";
 import PokemonSprite from "./PokemonSprite";
+import styles from "./game.module.css";
 
 interface BattleScreenProps {
   team: Pokemon[];
@@ -170,33 +171,33 @@ const BattleScreen = ({ team, opponents, trainerName, onEnd }: BattleScreenProps
 
   const active = selected[activeIdx];
   return (
-    <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 animate-in fade-in duration-300">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(30,64,175,0.2),transparent_60%)]" />
-      <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(255,255,255,0.02)_2px,rgba(255,255,255,0.02)_3px)]" />
+    <div className={styles.battle}>
+      <div className={styles.battleGlow} />
+      <div className={styles.battleScanlines} />
 
-      <div className="relative w-full max-w-4xl px-8 flex flex-col gap-6">
-        <div className="flex justify-end items-start gap-4">
+      <div className={styles.arena}>
+        <div className={styles.opponentSide}>
           {opponents.length > 1 && <TeamQueue team={opponents} activeIdx={opponentIdx} />}
-          <div className="flex flex-col items-center gap-2">
+          <div className={styles.fighter}>
             <StatBar pokemon={opponent} side="opponent" />
             <PokemonSprite
               species={opponent.species}
               size={SPRITE_SIZE}
               sparkles={!!opponent.species.isLegendary}
-              className={`transition-all duration-200 ${attacking ? "translate-x-2 -translate-y-2" : ""} ${
-                opponentFainted ? "opacity-30 scale-90" : ""
+              className={`${styles.fighterSprite} ${attacking ? styles.lunge : ""} ${
+                opponentFainted ? styles.fainted : ""
               }`}
             />
           </div>
         </div>
 
-        <div className="flex justify-start items-end gap-4">
-          <div className="flex flex-col items-center gap-2">
+        <div className={styles.playerSide}>
+          <div className={styles.fighter}>
             <PokemonSprite
               species={active.species}
               size={SPRITE_SIZE}
-              className={`transition-all duration-200 ${attacking ? "animate-bounce" : ""} ${
-                activeFainted ? "opacity-30 scale-90 rotate-12" : ""
+              className={`${styles.fighterSprite} ${attacking ? styles.bounce : ""} ${
+                activeFainted ? styles.faintedTilted : ""
               }`}
             />
             <StatBar pokemon={active} side="yours" />
@@ -204,8 +205,8 @@ const BattleScreen = ({ team, opponents, trainerName, onEnd }: BattleScreenProps
           {selected.length > 1 && <TeamQueue team={selected} activeIdx={activeIdx} />}
         </div>
 
-        <div className="mt-4 bg-slate-950/90 border-4 border-slate-700 rounded-lg p-5 shadow-2xl backdrop-blur">
-          <p className="text-white text-lg font-mono">{message}</p>
+        <div className={styles.battleMessage}>
+          <p className={styles.battleMessageText}>{message}</p>
         </div>
       </div>
     </div>
@@ -214,16 +215,12 @@ const BattleScreen = ({ team, opponents, trainerName, onEnd }: BattleScreenProps
 
 // A short list of a side's Pokemon: done ones crossed out, the active one lit.
 const TeamQueue = ({ team, activeIdx }: { team: Pokemon[]; activeIdx: number }) => (
-  <div className="flex flex-col gap-1 mb-6">
+  <div className={styles.queue}>
     {team.map((p, i) => (
       <div
         key={p.uid}
-        className={`px-2 py-0.5 text-xs font-mono rounded ${
-          i === activeIdx
-            ? "bg-blue-600 text-white"
-            : i < activeIdx
-              ? "bg-slate-800 text-slate-500 line-through"
-              : "bg-slate-700 text-slate-300"
+        className={`${styles.queueItem} ${
+          i === activeIdx ? styles.queueActive : i < activeIdx ? styles.queueDone : ""
         }`}
       >
         {i + 1}. {p.species.name}
@@ -234,23 +231,19 @@ const TeamQueue = ({ team, activeIdx }: { team: Pokemon[]; activeIdx: number }) 
 
 const StatBar = ({ pokemon, side }: { pokemon: Pokemon; side: "yours" | "opponent" }) => {
   const legendary = !!pokemon.species.isLegendary;
-  const border = legendary
-    ? "border-yellow-400 shadow-lg shadow-yellow-500/40"
-    : side === "yours"
-      ? "border-blue-500/50"
-      : "border-red-500/50";
+  const variant = legendary ? styles.statLegendary : side === "yours" ? styles.statYours : "";
   return (
-    <div className={`bg-slate-950/90 border-2 rounded-lg px-4 py-2 min-w-[180px] ${border}`}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-white font-bold text-sm">
+    <div className={`${styles.statBar} ${variant}`}>
+      <div className={styles.statHeader}>
+        <span className={styles.statName}>
           {legendary && "★ "}
           {pokemon.species.name}
         </span>
-        <span className={`text-xs uppercase tracking-wider ${legendary ? "text-yellow-300" : "text-slate-400"}`}>
+        <span className={`${styles.statType} ${legendary ? styles.statTypeLegendary : ""}`}>
           {pokemon.species.type}
         </span>
       </div>
-      <div className="text-yellow-400 text-xs font-mono mt-1">Lv {pokemon.level}</div>
+      <div className={`${styles.level} ${styles.statLevel}`}>Lv {pokemon.level}</div>
     </div>
   );
 };
@@ -265,65 +258,53 @@ interface PartySelectProps {
 }
 
 const PartySelect = ({ team, selected, opponents, trainerName, onToggle, onStart }: PartySelectProps) => (
-  <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 animate-in fade-in duration-300 p-6">
-    <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(30,64,175,0.2),transparent_60%)]" />
+  <div className={`${styles.battle} ${styles.battlePadded}`}>
+    <div className={styles.battleGlow} />
 
-    <div className="relative w-full max-w-4xl flex flex-col gap-4">
-      <div className="text-center">
-        <p className="text-yellow-300 text-sm mb-1 uppercase tracking-widest">
+    <div className={styles.party}>
+      <div className={styles.partyHeader}>
+        <p className={`${styles.eyebrow} ${styles.partyEyebrow}`}>
           {trainerName ? `${trainerName} wants to battle!` : "Wild Encounter"}
         </p>
-        <h2 className="text-white text-2xl font-bold">
+        <h2 className={styles.partyTitle}>
           {opponents.map((o, i) => (
             <span key={o.uid}>
-              {i > 0 && <span className="text-slate-500">, </span>}
+              {i > 0 && <span className={styles.muted}>, </span>}
               {o.species.isLegendary && "★ "}
-              {o.species.name} <span className="text-yellow-400">Lv {o.level}</span>
+              {o.species.name} <span className={styles.gold}>Lv {o.level}</span>
             </span>
           ))}
         </h2>
-        <p className="text-slate-400 mt-2 text-sm">
+        <p className={styles.partyHint}>
           Choose up to {MAX_PARTY} Pokemon for your battle team. They'll fight in the order picked.
         </p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+      <div className={styles.partyGrid}>
         {team.map((p) => {
           const order = selected.findIndex((s) => s.uid === p.uid);
           return (
             <button
               key={p.uid}
               onClick={() => onToggle(p)}
-              className={`relative flex items-center gap-2 p-2 rounded-lg border-2 transition-all ${
-                order !== -1
-                  ? "border-yellow-400 bg-yellow-400/10"
-                  : "border-slate-700 bg-slate-900/70 hover:border-slate-500"
-              }`}
+              className={`${styles.partyCard} ${order !== -1 ? styles.partyCardPicked : ""}`}
             >
-              <PokemonSprite species={p.species} size={40} className="shrink-0" />
-              <div className="flex-1 text-left min-w-0">
-                <div className="text-white text-xs font-bold truncate">
+              <PokemonSprite species={p.species} size={40} className={styles.noShrink} />
+              <div className={styles.info}>
+                <div className={styles.cardName}>
                   {p.species.isLegendary && "★ "}
                   {p.species.name}
                 </div>
-                <div className="text-yellow-400 text-[10px] font-mono">Lv {p.level}</div>
+                <div className={styles.level}>Lv {p.level}</div>
               </div>
-              {order !== -1 && (
-                <div className="absolute top-1 right-1 w-5 h-5 rounded-full bg-yellow-400 text-slate-950 text-xs font-bold flex items-center justify-center">
-                  {order + 1}
-                </div>
-              )}
+              {order !== -1 && <div className={styles.pickOrder}>{order + 1}</div>}
             </button>
           );
         })}
       </div>
 
-      <div className="flex justify-center mt-4">
-        <button
-          onClick={onStart}
-          disabled={selected.length === 0}
-          className="px-6 py-3 bg-red-600 hover:bg-red-700 disabled:bg-slate-700 disabled:cursor-not-allowed text-white font-bold rounded-lg shadow-lg transition-colors"
-        >
+      <div className={styles.fightRow}>
+        <button onClick={onStart} disabled={selected.length === 0} className={styles.fightButton}>
           FIGHT ({selected.length}/{MAX_PARTY})
         </button>
       </div>

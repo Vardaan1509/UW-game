@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import styles from "./game.module.css";
 
 const TUNNEL_MS = 2200;
 const RINGS = 14;
@@ -92,11 +93,9 @@ const TunnelOverlay = ({ caption, onDone }: TunnelOverlayProps) => {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[16] pointer-events-none">
-      <canvas ref={canvasRef} className="block w-full h-full" />
-      <p className="absolute bottom-10 inset-x-0 text-center text-amber-100/90 text-sm font-mono tracking-wide">
-        {caption}
-      </p>
+    <div className={styles.tunnel}>
+      <canvas ref={canvasRef} className={styles.canvas} />
+      <p className={styles.tunnelCaption}>{caption}</p>
     </div>
   );
 };

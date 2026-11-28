@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, ShieldAlert, X } from "lucide-react";
 import type { Pokemon } from "./pokemon";
 import PokemonSprite from "./PokemonSprite";
+import styles from "./game.module.css";
 
 interface PokemonHUDProps {
   team: Pokemon[];
@@ -33,47 +34,33 @@ const PokemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: Pokem
   return (
     <>
       {repelActive && (
-        <div className="absolute top-4 right-4 z-20 bg-emerald-900/90 border-2 border-emerald-400 rounded-lg px-3 py-1.5 backdrop-blur-sm shadow-lg flex items-center gap-2">
-          <ShieldAlert className="w-3.5 h-3.5 text-emerald-300" />
-          <span className="text-emerald-100 text-xs font-mono font-bold">
-            Repel: {Math.ceil((repelUntil! - now) / 1000)}s
-          </span>
+        <div className={styles.repelBadge}>
+          <ShieldAlert className={styles.repelIcon} />
+          <span className={styles.repelTime}>Repel: {Math.ceil((repelUntil! - now) / 1000)}s</span>
         </div>
       )}
 
-      <div
-        className="absolute right-4 z-10 bg-slate-900/85 border border-slate-700 rounded-lg backdrop-blur-sm shadow-lg overflow-hidden max-w-[280px]"
-        style={{ top: repelActive ? 60 : 16 }}
-      >
+      <div className={styles.teamPanel} style={{ top: repelActive ? 60 : 16 }}>
         {team.length === 0 ? (
-          <div className="px-3 py-2">
-            <p className="text-slate-400 text-xs font-mono">No Pokemon yet</p>
-            <p className="text-slate-500 text-[10px]">Talk to Vardaan outside E7</p>
+          <div className={styles.teamEmpty}>
+            <p className={styles.teamEmptyTitle}>No Pokemon yet</p>
+            <p className={styles.teamEmptyHint}>Talk to Vardaan outside E7</p>
           </div>
         ) : (
           <>
-            <button
-              onClick={() => setOpen(!open)}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-700 hover:bg-slate-800/50 transition-colors"
-            >
-              <span className="text-slate-200 text-xs font-bold uppercase tracking-wider">
-                Team ({team.length})
-              </span>
-              {open ? (
-                <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-              )}
+            <button onClick={() => setOpen(!open)} className={styles.teamToggle}>
+              <span className={styles.teamTitle}>Team ({team.length})</span>
+              {open ? <ChevronUp className={styles.chevron} /> : <ChevronDown className={styles.chevron} />}
             </button>
             {open && (
-              <div className="p-2 space-y-1.5">
+              <div className={styles.teamList}>
                 {team.map((p) => (
                   <PokemonRow key={p.uid} pokemon={p} />
                 ))}
                 <button
                   onClick={onOpenTrade}
                   disabled={!canTrade}
-                  className="w-full mt-2 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-900 hover:bg-emerald-800 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-emerald-100 rounded transition-colors"
+                  className={`${styles.smallButton} ${styles.tradeButton}`}
                 >
                   {canTrade ? "Trade for Repel Spray" : "Need 2+ Pokemon to trade"}
                 </button>
@@ -82,14 +69,11 @@ const PokemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: Pokem
           </>
         )}
         {repels > 0 && (
-          <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-slate-700">
-            <span className="text-slate-200 text-xs font-mono">
-              Repel Spray <span className="text-emerald-300">x{repels}</span>
+          <div className={styles.repelRow}>
+            <span className={styles.repelCount}>
+              Repel Spray <span className={styles.repelCountNumber}>x{repels}</span>
             </span>
-            <button
-              onClick={onUseRepel}
-              className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-emerald-700 hover:bg-emerald-600 text-white rounded transition-colors"
-            >
+            <button onClick={onUseRepel} className={`${styles.smallButton} ${styles.useButton}`}>
               Use
             </button>
           </div>
@@ -100,20 +84,16 @@ const PokemonHUD = ({ team, repelUntil, repels, onUseRepel, onOpenTrade }: Pokem
 };
 
 const PokemonRow = ({ pokemon }: { pokemon: Pokemon }) => (
-  <div
-    className={`flex items-center gap-2 rounded px-2 py-1.5 ${
-      pokemon.species.isLegendary ? "bg-yellow-500/10 border border-yellow-400/40" : "bg-slate-800/60"
-    }`}
-  >
+  <div className={`${styles.teamRow} ${pokemon.species.isLegendary ? styles.teamRowLegendary : ""}`}>
     <PokemonSprite species={pokemon.species} size={40} />
-    <div className="flex-1 min-w-0">
-      <div className="text-slate-100 text-xs font-bold truncate">
+    <div className={styles.info}>
+      <div className={styles.cardName}>
         {pokemon.species.isLegendary && "★ "}
         {pokemon.species.name}
       </div>
-      <div className="flex items-center gap-2 text-[10px]">
-        <span className="text-yellow-400 font-mono">Lv {pokemon.level}</span>
-        <span className="text-slate-500 uppercase">{pokemon.species.type}</span>
+      <div className={styles.rowMeta}>
+        <span className={styles.level}>Lv {pokemon.level}</span>
+        <span className={styles.rowType}>{pokemon.species.type}</span>
       </div>
     </div>
   </div>
@@ -126,41 +106,32 @@ interface TradeModalProps {
 }
 
 export const TradeModal = ({ team, onCancel, onConfirm }: TradeModalProps) => (
-  <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200 p-4">
-    <div className="w-[min(92vw,500px)] bg-slate-900 border-4 border-emerald-500 rounded-lg p-6 shadow-2xl">
-      <div className="flex items-center justify-between mb-4">
+  <div className={styles.modalOverlay}>
+    <div className={`${styles.modal} ${styles.tradeModal}`}>
+      <div className={styles.tradeHeader}>
         <div>
-          <p className="text-emerald-300 text-xs uppercase tracking-widest mb-1">Repel Shop</p>
-          <h2 className="text-white text-xl font-bold">Trade a Pokemon</h2>
+          <p className={`${styles.eyebrow} ${styles.eyebrowGreen}`}>Repel Shop</p>
+          <h2 className={styles.modalTitle}>Trade a Pokemon</h2>
         </div>
-        <button onClick={onCancel} className="text-slate-400 hover:text-white transition-colors" aria-label="Close">
-          <X className="w-5 h-5" />
+        <button onClick={onCancel} className={styles.closeButton} aria-label="Close">
+          <X className={styles.closeIcon} />
         </button>
       </div>
-      <p className="text-slate-400 text-sm mb-4">
+      <p className={styles.tradeText}>
         Trade one Pokemon for a Repel Spray, used straight away. Wild Pokemon stay away for 30
         seconds. You can't trade a legendary.
       </p>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[50vh] overflow-y-auto">
+      <div className={styles.tradeGrid}>
         {team.map((p) => {
           const legendary = !!p.species.isLegendary;
           return (
-            <button
-              key={p.uid}
-              onClick={() => onConfirm(p)}
-              disabled={legendary}
-              className={`flex flex-col items-center gap-1 p-3 rounded-lg border-2 bg-slate-800/60 transition-all ${
-                legendary
-                  ? "border-slate-800 cursor-not-allowed opacity-50"
-                  : "border-slate-700 hover:border-emerald-400 hover:bg-emerald-500/10"
-              }`}
-            >
+            <button key={p.uid} onClick={() => onConfirm(p)} disabled={legendary} className={styles.tradeCard}>
               <PokemonSprite species={p.species} size={48} />
-              <div className="text-white text-xs font-bold">
+              <div className={styles.cardName}>
                 {legendary && "★ "}
                 {p.species.name}
               </div>
-              <div className="text-yellow-400 text-[10px] font-mono">Lv {p.level}</div>
+              <div className={styles.level}>Lv {p.level}</div>
             </button>
           );
         })}

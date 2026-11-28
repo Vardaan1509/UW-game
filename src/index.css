@@ -1,27 +1,15 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Page styles for running the game on its own. The game's styles live in
+   src/game/game.module.css. */
 
-@layer base {
-  :root {
-    --primary: 217 19% 18%;
-    --primary-foreground: 0 0% 98%;
-    --border: 210 18% 89%;
-  }
+html,
+body,
+#root {
+  height: 100%;
+}
 
-  * {
-    @apply border-border;
-  }
-
-  html,
-  body,
-  #root {
-    height: 100%;
-  }
-
-  body {
-    @apply bg-slate-950 font-sans;
-    margin: 0;
-    overscroll-behavior: none;
-  }
+body {
+  margin: 0;
+  font-family: Inter, system-ui, sans-serif;
+  background: #020617;
+  overscroll-behavior: none;
 }

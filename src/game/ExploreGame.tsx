@@ -39,6 +39,7 @@ import PokemonHUD, { TradeModal } from "./PokemonHUD";
 import NamePromptModal from "./NamePromptModal";
 import TouchControls, { type TouchDir } from "./TouchControls";
 import TunnelOverlay from "./TunnelOverlay";
+import styles from "./game.module.css";
 
 const DIRS: Record<Direction, { dx: number; dy: number }> = {
   0: { dx: 0, dy: 1 },
@@ -915,20 +916,17 @@ const ExploreGame = () => {
   );
 
   return (
-    <div className="fixed inset-0 bg-slate-950 overflow-hidden select-none">
-      <canvas ref={canvasRef} className="block w-full h-full" />
+    <div className={styles.root}>
+      <canvas ref={canvasRef} className={styles.canvas} />
 
-      <div
-        className="absolute inset-0 z-[15] bg-black pointer-events-none transition-opacity duration-200"
-        style={{ opacity: fading ? 1 : 0 }}
-      />
+      <div className={styles.fade} style={{ opacity: fading ? 1 : 0 }} />
 
       <button
         onClick={() => setMuted(sounds.toggle())}
-        className="absolute top-4 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-2 px-3 py-2 bg-slate-900/80 hover:bg-slate-800 text-white text-sm rounded-lg border border-slate-700 backdrop-blur-sm transition-colors"
+        className={styles.muteButton}
         aria-label={muted ? "Unmute" : "Mute"}
       >
-        {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+        {muted ? <VolumeX className={styles.icon} /> : <Volume2 className={styles.icon} />}
       </button>
 
       <PokemonHUD
@@ -940,22 +938,18 @@ const ExploreGame = () => {
       />
 
       {!isTouch && (
-        <div className="absolute bottom-4 left-4 z-10 flex flex-col gap-1 text-slate-400 text-xs bg-slate-900/70 border border-slate-700 rounded-lg px-3 py-2 backdrop-blur-sm">
-          <div className="inline-flex items-center gap-1.5 text-slate-200">
-            <Keyboard className="w-3.5 h-3.5" /> Controls
+        <div className={styles.controlsHelp}>
+          <div className={styles.controlsTitle}>
+            <Keyboard className={styles.iconSmall} /> Controls
           </div>
           <div>WASD / Arrows: move</div>
           <div>Space / E: talk &amp; look</div>
         </div>
       )}
 
-      {fainted && <div className="absolute inset-0 z-20 bg-red-600/40 pointer-events-none animate-pulse" />}
+      {fainted && <div className={styles.faintFlash} />}
 
-      {toast && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-20 max-w-[90vw] text-center bg-slate-900/95 border-2 border-yellow-400 rounded-lg px-4 py-2 text-yellow-200 text-sm font-mono shadow-lg animate-in fade-in slide-in-from-top-4 duration-200">
-          {toast}
-        </div>
-      )}
+      {toast && <div className={styles.toast}>{toast}</div>}
 
       {dialogue && (
         <DialogueBox state={dialogue} playerName={playerName} onAdvance={advanceDialogue} onChoose={chooseOption} />
@@ -1078,38 +1072,32 @@ const DialogueBox = ({ state, playerName, onAdvance, onChoose }: DialogueBoxProp
   const choice = state.choiceShown ? state.npc.choice : undefined;
 
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-20 w-[min(92vw,760px)]">
+    <div className={styles.dialogue}>
       <div
         onClick={choice ? undefined : onAdvance}
-        className={`bg-slate-950/95 border-4 border-slate-700 rounded-lg p-5 shadow-2xl backdrop-blur ${
-          choice ? "" : "cursor-pointer"
-        }`}
+        className={`${styles.dialogueBox} ${choice ? "" : styles.clickable}`}
       >
-        <div className="flex items-center gap-2 mb-2">
-          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: state.npc.color }} />
-          <span className="text-white font-bold text-sm">{state.npc.name}</span>
-          <span className="text-slate-500 text-xs">· {state.npc.role}</span>
+        <div className={styles.speaker}>
+          <div className={styles.speakerDot} style={{ backgroundColor: state.npc.color }} />
+          <span className={styles.speakerName}>{state.npc.name}</span>
+          <span className={styles.speakerRole}>· {state.npc.role}</span>
         </div>
-        <p className="text-slate-100 text-base leading-relaxed min-h-[3rem]">{text}</p>
+        <p className={styles.dialogueText}>{text}</p>
 
         {choice ? (
-          <div className="mt-4 pt-3 border-t border-slate-700">
-            <p className="text-slate-400 text-xs mb-2">{choice.question}</p>
-            <div className="flex flex-wrap gap-2">
+          <div className={styles.choice}>
+            <p className={styles.choiceQuestion}>{choice.question}</p>
+            <div className={styles.choiceOptions}>
               {choice.options.map((o, i) => (
-                <button
-                  key={o.label}
-                  onClick={() => onChoose(i)}
-                  className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 hover:border-yellow-400 text-white text-sm rounded transition-colors"
-                >
+                <button key={o.label} onClick={() => onChoose(i)} className={styles.choiceButton}>
                   {o.label}
                 </button>
               ))}
             </div>
           </div>
         ) : (
-          <div className="flex justify-end mt-2">
-            <span className="text-slate-500 text-xs animate-pulse">
+          <div className={styles.continueRow}>
+            <span className={styles.continueHint}>
               {isLast && !choiceAvailable(state) ? "▸ close" : "▸ continue"}
             </span>
           </div>
