@@ -100,7 +100,7 @@ const BattleScreen = ({ team, opponents, trainerName, onEnd }: BattleScreenProps
     sounds.victory();
     if (!trainerName) after(700, () => sounds.catchSound());
 
-    const leveled = rollLevelUps(fought);
+    const leveled = rollLevelUps(team, fought);
     leveled.forEach((p, i) =>
       after(LEVEL_UP_FIRST_MS + i * LEVEL_UP_GAP_MS, () => {
         setMessage(`${p.species.name} grew to Lv ${Math.min(MAX_LEVEL, p.level + 1)}!`);

@@ -259,6 +259,7 @@ const storyNPCs: NPC[] = [
       "Battles come down to level and type. Water beats fire, fire beats grass, grass beats water. Win and you catch the wild one.",
       "Catch one you already have and their levels stack, so duplicates make your team stronger.",
       "Every Pokemon that fights in a battle you win might also gain a level.",
+      "Gift Pokemon can't be caught twice, so they gain a level after every battle you win, even if they sit it out.",
       "Never walk into the grass without a Pokemon, though. You'll faint and end up back here.",
       "Trainers around campus will battle you. Beat them and they'll give you a Repel Spray.",
       "When you beat a trainer's Pokemon, yours stays in to face their next one.",
@@ -308,9 +309,9 @@ const storyNPCs: NPC[] = [
     },
     trainer: {
       team: [
-        { pokemonId: "codey", level: 50 },
-        { pokemonId: "honkling", level: 50 },
-        { pokemonId: "rockjaw", level: 50 },
+        { pokemonId: "codey", level: 60 },
+        { pokemonId: "honkling", level: 60 },
+        { pokemonId: "rockjaw", level: 60 },
       ],
       isChampion: true,
       winLines: [

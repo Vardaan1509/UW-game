@@ -19,7 +19,7 @@ export interface PokemonSpecies {
   shape: "blob" | "bug" | "sparky" | "aqua" | "brick" | "leaf" | "goose" | "codey";
   isLegendary?: boolean;
   // Only obtainable as a gift, so it can't grow by stacking duplicates.
-  // These get a better chance to level up after a win.
+  // Instead it gains a level after every win, even without fighting.
   giftOnly?: boolean;
 }
 
@@ -75,8 +75,8 @@ export const SPECIES: Record<string, PokemonSpecies> = {
 const WILD_POOL = ["leafling", "emberling", "aquapaw", "sparkbee", "weedie", "codeling", "skyling", "rockjaw"];
 const LEGENDARY_ID = "compileon";
 const LEGENDARY_CHANCE = 1 / 30;
-const LEGENDARY_MIN_LEVEL = 12;
-const LEGENDARY_MAX_LEVEL = 19;
+const LEGENDARY_MIN_LEVEL = 25;
+const LEGENDARY_MAX_LEVEL = 34;
 
 const randomInt = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
 
@@ -147,16 +147,18 @@ export const resolveBattle = (yours: Pokemon, theirs: Pokemon): BattleOutcome =>
 
 export const MAX_LEVEL = 99;
 const LEVEL_UP_CHANCE = 1 / 4;
-const GIFT_ONLY_LEVEL_UP_CHANCE = 1 / 2;
 
-// After a win, every Pokemon that fought rolls once to gain a level.
-// Returns the ones that do. `random` can be swapped out in tests.
-export const rollLevelUps = (participants: Pokemon[], random: () => number = Math.random): Pokemon[] =>
-  participants.filter(
+// After a win, every Pokemon that fought rolls once to gain a level, and
+// every gift Pokemon on the team gains one. Returns the ones that level up.
+// `random` can be swapped out in tests.
+export const rollLevelUps = (team: Pokemon[], fought: Pokemon[], random: () => number = Math.random): Pokemon[] => {
+  const foughtUids = new Set(fought.map((p) => p.uid));
+  return team.filter(
     (p) =>
       p.level < MAX_LEVEL &&
-      random() < (p.species.giftOnly ? GIFT_ONLY_LEVEL_UP_CHANCE : LEVEL_UP_CHANCE)
+      (p.species.giftOnly || (foughtUids.has(p.uid) && random() < LEVEL_UP_CHANCE))
   );
+};
 
 // Catching a species you already have adds its level to the one on your team.
 export const addToTeam = (team: Pokemon[], caught: Pokemon): Pokemon[] => {
